@@ -1,0 +1,149 @@
+import { useState } from 'react';
+function Register({ onNavigate }) {
+    const [formData, setFormData] = useState({
+        fullName: '',
+        email: '',
+        password: '',
+        confirmPassword: ''
+    });
+    function handleChange(e) {
+        const { name, value } = e.target;
+
+        setFormData({
+            ...formData,
+            [name]: value
+        });
+    }
+    function handleSubmit(e) {
+        e.preventDefault();
+
+        if (!formData.fullName.trim()) {
+            alert('Please enter your full name.');
+            return;
+        }
+
+        if (!formData.email.trim()) {
+            alert('Please enter your email address.');
+            return;
+        }
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailPattern.test(formData.email)) {
+            alert('Please enter a valid email address.');
+            return;
+        }
+        if (!formData.password) {
+            alert('Please enter a password.');
+            return;
+        }
+        if (formData.password.length < 8) {
+            alert('Password must contain at least 8 characters.');
+            return;
+        }
+        if (!formData.confirmPassword) {
+            alert('Please confirm your password.');
+            return;
+        }
+        if (formData.password !== formData.confirmPassword) {
+            alert('Passwords do not match.');
+            return;
+        }
+        const existingUsers = JSON.parse(
+            localStorage.getItem('registeredUsers') || '[]'
+        );
+
+        const emailExists = existingUsers.some(
+            user => user.email === formData.email
+        );
+
+        if (emailExists) {
+            alert('An account with this email already exists.');
+            return;
+        }
+
+        const newUser = {
+            fullName: formData.fullName.trim(),
+            email: formData.email.trim(),
+            password: formData.password
+        };
+
+        existingUsers.push(newUser);
+
+        localStorage.setItem(
+            'registeredUsers',
+            JSON.stringify(existingUsers)
+        );
+
+        alert('Registration successful!');
+        onNavigate('login');
+    }
+    return (
+        <div className="register-container">
+            <div className="register-card">
+
+                <h1>Create Account</h1>
+                <p>Register to access your student dashboard.</p>
+
+                <form onSubmit={handleSubmit}>
+                    <div className="form-group">
+                        <label>Full Name</label>
+                        <input
+                            type="text"
+                            name="fullName"
+                            placeholder="Enter your full name"
+                            value={formData.fullName}
+                            onChange={handleChange}
+                        />
+                    </div>
+
+                    <div className="form-group">
+                        <label>Email Address</label>
+                        <input
+                            type="email"
+                            name="email"
+                            placeholder="Enter your email"
+                            value={formData.email}
+                            onChange={handleChange}
+                        />
+                    </div>
+
+                    <div className="form-group">
+                        <label>Password</label>
+                        <input
+                            type="password"
+                            name="password"
+                            placeholder="Create a password"
+                            value={formData.password}
+                            onChange={handleChange}
+                        />
+                    </div>
+
+                    <div className="form-group">
+                        <label>Confirm Password</label>
+                        <input
+                            type="password"
+                            name="confirmPassword"
+                            placeholder="Confirm your password"
+                            value={formData.confirmPassword}
+                            onChange={handleChange}
+                        />
+                    </div>
+
+                    <button type="submit">
+                        Register
+                    </button>
+                </form>
+
+                <p
+                    className="login-link"
+                    onClick={() => onNavigate('login')}
+                >
+                    Already have an account? Login
+                </p>
+
+            </div>
+        </div>
+    );
+}
+
+export default Register;
