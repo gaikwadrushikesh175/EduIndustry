@@ -1,8 +1,12 @@
+
 import { useState } from 'react';
+
 function Login({ onNavigate }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    function handleLogin(e) {
+    const [loading, setLoading] = useState(false);
+
+    async function handleLogin(e) {
         e.preventDefault();
 
         if (!email.trim()) {
@@ -15,27 +19,47 @@ function Login({ onNavigate }) {
             return;
         }
 
-        const existingUsers = JSON.parse(
-            localStorage.getItem('registeredUsers') || '[]'
-        );
+        try {
+            setLoading(true);
 
-        const user = existingUsers.find(
-            user =>
-                user.email.toLowerCase() === email.trim().toLowerCase() &&
-                user.password === password
-        );
+            const response = await fetch(
+                'http://localhost:5000/api/auth/login',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        email: email.trim(),
+                        password: password,
+                        role: 'student'
+                    })
+                }
+            );
 
-        if (!user) {
-            alert('Invalid email or password.');
-            return;
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Login failed');
+            }
+
+            // Save JWT token and logged-in user
+            localStorage.setItem('token', data.token);
+            localStorage.setItem(
+                'loggedInUser',
+                JSON.stringify(data.user)
+            );
+
+            alert('Login successful!');
+            onNavigate('dashboard');
+
+        } catch (error) {
+            alert(error.message || 'Unable to connect to server.');
+        } finally {
+            setLoading(false);
         }
-
-        localStorage.setItem('loggedInUser', JSON.stringify(user));
-
-        alert('Login successful!');
-
-        onNavigate('dashboard');
     }
+
     return (
         <div className="register-container">
             <div className="register-card">
@@ -64,8 +88,8 @@ function Login({ onNavigate }) {
                         />
                     </div>
 
-                    <button type="submit">
-                        Login
+                    <button type="submit" disabled={loading}>
+                        {loading ? 'Logging in...' : 'Login'}
                     </button>
                 </form>
 

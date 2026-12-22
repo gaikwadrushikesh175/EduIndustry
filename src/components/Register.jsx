@@ -1,4 +1,6 @@
+
 import { useState } from 'react';
+
 function Register({ onNavigate }) {
     const [formData, setFormData] = useState({
         fullName: '',
@@ -6,6 +8,9 @@ function Register({ onNavigate }) {
         password: '',
         confirmPassword: ''
     });
+
+    const [loading, setLoading] = useState(false);
+
     function handleChange(e) {
         const { name, value } = e.target;
 
@@ -14,7 +19,8 @@ function Register({ onNavigate }) {
             [name]: value
         });
     }
-    function handleSubmit(e) {
+
+    async function handleSubmit(e) {
         e.preventDefault();
 
         if (!formData.fullName.trim()) {
@@ -26,57 +32,69 @@ function Register({ onNavigate }) {
             alert('Please enter your email address.');
             return;
         }
+
         const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
         if (!emailPattern.test(formData.email)) {
             alert('Please enter a valid email address.');
             return;
         }
+
         if (!formData.password) {
             alert('Please enter a password.');
             return;
         }
+
         if (formData.password.length < 8) {
             alert('Password must contain at least 8 characters.');
             return;
         }
+
         if (!formData.confirmPassword) {
             alert('Please confirm your password.');
             return;
         }
+
         if (formData.password !== formData.confirmPassword) {
             alert('Passwords do not match.');
             return;
         }
-        const existingUsers = JSON.parse(
-            localStorage.getItem('registeredUsers') || '[]'
-        );
 
-        const emailExists = existingUsers.some(
-            user => user.email === formData.email
-        );
+        try {
+            setLoading(true);
 
-        if (emailExists) {
-            alert('An account with this email already exists.');
-            return;
+            const response = await fetch(
+                'http://localhost:5000/api/auth/register/student',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        fullName: formData.fullName.trim(),
+                        email: formData.email.trim().toLowerCase(),
+                        password: formData.password
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Registration failed.');
+            }
+
+            alert('Registration successful! Please login.');
+
+            onNavigate('login');
+
+        } catch (error) {
+            alert(error.message || 'Unable to connect to server.');
+        } finally {
+            setLoading(false);
         }
-
-        const newUser = {
-            fullName: formData.fullName.trim(),
-            email: formData.email.trim(),
-            password: formData.password
-        };
-
-        existingUsers.push(newUser);
-
-        localStorage.setItem(
-            'registeredUsers',
-            JSON.stringify(existingUsers)
-        );
-
-        alert('Registration successful!');
-        onNavigate('login');
     }
+
     return (
         <div className="register-container">
             <div className="register-card">
@@ -129,8 +147,8 @@ function Register({ onNavigate }) {
                         />
                     </div>
 
-                    <button type="submit">
-                        Register
+                    <button type="submit" disabled={loading}>
+                        {loading ? 'Registering...' : 'Register'}
                     </button>
                 </form>
 

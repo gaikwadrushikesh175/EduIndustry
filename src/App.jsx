@@ -35,21 +35,94 @@ function App() {
   const [applicationSearch, setApplicationSearch] = useState('');
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [applicationFilter, setApplicationFilter] = useState('All');
-  const [totalProjects, setTotalProjects] = useState(3);
+  const [totalProjects, setTotalProjects] = useState(0);
 
-  const [applications, setApplications] = useState(() => {
-    const savedApplications = localStorage.getItem('studentApplications');
+  
+const [applications, setApplications] = useState([]);
+const [recommendedProjects, setRecommendedProjects] = useState([]);
+const [recommendationsLoading, setRecommendationsLoading] = useState(true);
+useEffect(() => {
+    async function fetchApplications() {
+        try {
+            const token = localStorage.getItem('token');
+            if (!token) return;
 
-    return savedApplications
-      ? JSON.parse(savedApplications)
-      : [];
-  });
-  useEffect(() => {
-    localStorage.setItem(
-      'studentApplications',
-      JSON.stringify(applications)
-    );
-  }, [applications]);
+            const response = await fetch(
+                'http://localhost:5000/api/applications/mine',
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch applications');
+            }
+
+            const data = await response.json();
+
+            const formattedApplications = data.map((application) => ({
+                id: application._id,
+                projectId: application.project?._id || application.project,
+                title: application.project?.title || 'Project',
+                description: application.project?.description || '',
+                skills: typeof application.project?.skills === 'string'
+                    ? application.project.skills.split(',').map(s => s.trim())
+                    : [],
+                status: application.status,
+                appliedDate: new Date(application.createdAt).toLocaleDateString(),
+                company: application.project?.company?.companyName || 'Industry Partner'
+            }));
+
+            setApplications(formattedApplications);
+
+        } catch (error) {
+            console.error('Applications loading error:', error);
+        }
+    }
+
+    fetchApplications();
+
+    const interval = setInterval(fetchApplications, 10000);
+
+    return () => clearInterval(interval);
+}, []);
+useEffect(() => {
+    async function fetchRecommendations() {
+        try {
+            const token = localStorage.getItem('token');
+
+            if (!token) return;
+
+            const response = await fetch(
+                'http://localhost:5000/api/recommendations/projects/student',
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch recommendations');
+            }
+
+            const data = await response.json();
+            setRecommendedProjects(data);
+        } catch (error) {
+            console.error('Recommendations loading error:', error);
+        } finally {
+            setRecommendationsLoading(false);
+        }
+    }
+
+    fetchRecommendations();
+
+    const interval = setInterval(fetchRecommendations, 10000);
+
+    return () => clearInterval(interval);
+}, []);
 
   const appliedCount = applications.length;
 
@@ -85,26 +158,53 @@ function App() {
     application => application.status === 'Rejected'
   ).length;
 
-  function handleApply(project) {
-    const alreadyApplied = applications.some(
-      item => item.id === project.id
-    );
+  
+async function handleApply(project) {
+    try {
+        const token = localStorage.getItem('token');
 
-    if (alreadyApplied) {
-      alert('You have already applied for this project!');
-      return;
+        const response = await fetch(
+            'http://localhost:5000/api/applications',
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    projectId: project._id || project.id,
+                    coverLetter: ''
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Application failed');
+        }
+
+        const newApplication = {
+            id: data._id,
+            projectId: data.project,
+            title: project.title,
+            description: project.description,
+            skills: project.skills,
+            status: data.status || 'Pending',
+            appliedDate: new Date(data.createdAt).toLocaleDateString(),
+            company: 'Industry Partner'
+        };
+
+        setApplications(prev => [newApplication, ...prev]);
+
+        alert('Application submitted successfully!');
+
+    } catch (error) {
+        alert(error.message || 'Something went wrong');
+        console.error('Application error:', error);
     }
+}
 
-    setApplications(prev => [
-      ...prev,
-      {
-        ...project,
-        id: project.id || Date.now(),
-        status: 'Pending',
-        appliedDate: new Date().toLocaleDateString()
-      }
-    ]);
-  }
   return (
     <>
       {currentPage === 'login' && (
@@ -172,94 +272,98 @@ function App() {
 
             <section className="projects-section" id="recommended">
 
-              <div className="section-heading">
-                <div>
-                  <h2>Recommended Projects</h2>
-                  <p>Projects selected based on your skills and interests.</p>
-                </div>
+    <div className="section-heading">
+        <div>
+            <h2>AI Recommended Projects</h2>
+            <p>Projects matched to your skills and interests.</p>
+        </div>
 
-                <a href="#explore">View All</a>
-              </div>
+        <a href="#explore">View All</a>
+    </div>
 
-              <div className="projects-container">
+    <div className="projects-container">
 
-                <div className="project-card">
-                  <span className="project-category">Web Development</span>
-                  <h3>Student Management System</h3>
-                  <p>Build a platform to manage student records, attendance and academic performance.</p>
-                  <div className="project-skills">
-                    <span>React</span>
-                    <span>JavaScript</span>
-                    <span>SQL</span>
-                  </div>
-                  <button
-                    onClick={() => setSelectedRecommendedProject({
-                      category: 'Web Development',
-                      title: 'Student Management System',
-                      description: 'Build a platform to manage student records, attendance and academic performance.',
-                      skills: ['React', 'JavaScript', 'SQL']
-                    })}
-                  >
-                    View Details
-                  </button>
+        {recommendationsLoading && <p>Loading recommendations...</p>}
 
-                </div>
+        {!recommendationsLoading && recommendedProjects.length === 0 && (
+            <p>No recommendations available yet. Update your profile skills and interests.</p>
+        )}
 
-                <div className="project-card">
-                  <span className="project-category">Data Analytics</span>
-                  <h3>Sales Analysis Dashboard</h3>
-                  <p>Analyze business sales data and create meaningful visual reports.</p>
-                  <div className="project-skills">
-                    <span>Python</span>
-                    <span>Power BI</span>
-                    <span>Excel</span>
-                  </div>
-                  <button
-                    onClick={() => setSelectedRecommendedProject({
-                      category: 'Data Analytics',
-                      title: 'Sales Analysis Dashboard',
-                      description: 'Analyze business sales data and create meaningful visual reports.',
-                      skills: ['Python', 'Power BI', 'Excel']
-                    })}
-                  >
-                    View Details
-                  </button>
-                </div>
+        {!recommendationsLoading && recommendedProjects.map(project => (
+            <div className="project-card" key={project._id}>
 
-              </div>
-              {selectedRecommendedProject && (
-                <div className="project-details">
-                  <h2>{selectedRecommendedProject.title}</h2>
+                <span className="project-category">
+                    {project.category}
+                </span>
 
-                  <h4>Category</h4>
-                  <p>{selectedRecommendedProject.category}</p>
+                <h3>{project.title}</h3>
 
-                  <h4>Project Description</h4>
-                  <p>{selectedRecommendedProject.description}</p>
+                <p>{project.description}</p>
 
-                  <h4>Required Skills</h4>
-                  <div className="project-skills">
-                    {selectedRecommendedProject.skills.map((skill) => (
-                      <span key={skill}>{skill}</span>
+                <p>Company: {project.company}</p>
+
+                <p>AI Match: {project.matchPercentage}%</p>
+
+                <div className="project-skills">
+                    {project.skills.map(skill => (
+                        <span key={skill}>{skill}</span>
                     ))}
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      handleApply({
-                        ...selectedRecommendedProject,
-                        id: selectedRecommendedProject.title
-                      });
-                    }}
-                  >
-                    Apply for Project
-                  </button>
-                  <button onClick={() => setSelectedRecommendedProject(null)}>
-                    Close Details
-                  </button>
                 </div>
-              )}
-            </section>
+
+                <button onClick={() => setSelectedRecommendedProject(project)}>
+                    View Details
+                </button>
+
+            </div>
+        ))}
+
+    </div>
+
+    {selectedRecommendedProject && (
+        <div className="project-details">
+
+            <h2>{selectedRecommendedProject.title}</h2>
+
+            <h4>AI Match</h4>
+            <p>{selectedRecommendedProject.matchPercentage}%</p>
+
+            <h4>Company</h4>
+            <p>{selectedRecommendedProject.company}</p>
+
+            <h4>Description</h4>
+            <p>{selectedRecommendedProject.description}</p>
+
+            <h4>Required Skills</h4>
+            <div className="project-skills">
+                {selectedRecommendedProject.skills.map(skill => (
+                    <span key={skill}>{skill}</span>
+                ))}
+            </div>
+
+            <h4>AI Explanation</h4>
+            {selectedRecommendedProject.explanation?.map((reason, index) => (
+                <p key={index}>{reason}</p>
+            ))}
+
+            <button
+    onClick={() => handleApply(selectedRecommendedProject)}
+    disabled={applications.some(app =>
+        String(app.projectId) === String(selectedRecommendedProject._id)
+    )}
+>
+    {applications.some(app =>
+        String(app.projectId) === String(selectedRecommendedProject._id)
+    ) ? 'Already Applied' : 'Apply for Project'}
+</button>
+
+            <button onClick={() => setSelectedRecommendedProject(null)}>
+                Close Details
+            </button>
+
+        </div>
+    )}
+
+</section>
 
             <section className="activity-section" id="applications">
 
@@ -352,46 +456,55 @@ function App() {
                           View Details
                         </button>
 
-                        <button
-                          className="delete-application-btn"
-                          onClick={() => {
-                            const confirmDelete = window.confirm(
-                              `Are you sure you want to withdraw your application for ${application.title}?`
-                            );
+                        {application.status === 'Pending' && (
+    <button
+        className="delete-application-btn"
+        onClick={async () => {
+            const confirmDelete = window.confirm(
+                `Withdraw your application for ${application.title}?`
+            );
 
-                            if (confirmDelete) {
-                              setApplications(prev =>
-                                prev.filter(item => item.id !== application.id)
-                              );
+            if (!confirmDelete) return;
 
-                              setSelectedApplication(null);
-                            }
-                          }}
-                        >
-                          Withdraw
-                        </button>
+            try {
+                const token = localStorage.getItem('token');
+
+                const response = await fetch(
+                    `http://localhost:5000/api/applications/${application.id}`,
+                    {
+                        method: 'DELETE',
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || 'Withdrawal failed');
+                }
+
+                setApplications(prev =>
+                    prev.filter(item => item.id !== application.id)
+                );
+
+                setSelectedApplication(null);
+                alert('Application withdrawn successfully!');
+            } catch (error) {
+                alert(error.message);
+            }
+        }}
+    >
+        Withdraw
+    </button>
+)}
                       </div>
-                      <span>Industry Partner</span>
+                      <span>{application.company || 'Industry Partner'}</span>
                       <span>{application.appliedDate}</span>
-                      <select
-                        className={`status-select ${application.status.toLowerCase()}`}
-                        value={application.status}
-                        onChange={(e) => {
-                          const newStatus = e.target.value;
-
-                          const updatedApplications = applications.map((item) =>
-                            item.id === application.id
-                              ? { ...item, status: newStatus }
-                              : item
-                          );
-
-                          setApplications(updatedApplications);
-                        }}
-                      >
-                        <option value="Pending">Pending</option>
-                        <option value="Shortlisted">Shortlisted</option>
-                        <option value="Rejected">Rejected</option>
-                      </select>
+                      <span className={`status-select ${application.status.toLowerCase()}`}>
+    {application.status}
+</span>
                     </div>
                   ))
                 )}
