@@ -1,51 +1,85 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
-const initialApplications = [
-  {
-    id: 1,
-    name: "Rahul Patil",
-    email: "rahul@gmail.com",
-    college: "PICT Pune",
-    skills: "React, JavaScript, HTML, CSS",
-    project: "E-commerce Website"
-  },
-  {
-    id: 2,
-    name: "Priya Sharma",
-    email: "priya@gmail.com",
-    college: "COEP Pune",
-    skills: "Python, Machine Learning",
-    project: "AI Chatbot"
-  },
-  {
-    id: 3,
-    name: "Amit Deshmukh",
-    email: "amit@gmail.com",
-    college: "VIT Pune",
-    skills: "Node.js, MongoDB, Express",
-    project: "Student Portal"
-  }
-];
-
 function Applications() {
-  const [applications, setApplications] = useState(() => {
-    const saved = localStorage.getItem("applications");
-    return saved ? JSON.parse(saved) : initialApplications;
-  });
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState(null);
 
-  function updateStatus(id, status) {
-    const updatedApplications = applications.map((app) =>
-      app.id === id ? { ...app, status } : app
-    );
+  // Fetch real applications from MongoDB
+  useEffect(() => {
+    async function fetchApplications() {
+      try {
+        const token = localStorage.getItem("token");
 
-    setApplications(updatedApplications);
+        const response = await fetch(
+          "http://localhost:5000/api/applications",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
 
-    localStorage.setItem(
-      "applications",
-      JSON.stringify(updatedApplications)
-    );
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to load applications");
+        }
+
+        setApplications(Array.isArray(data) ? data : []);
+
+      } catch (error) {
+        console.error("Applications error:", error);
+        alert(error.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchApplications();
+  }, []);
+
+  // Update application status in MongoDB
+  async function updateStatus(id, status) {
+    try {
+      setUpdatingId(id);
+
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(
+        `http://localhost:5000/api/applications/${id}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ status })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to update application");
+      }
+
+      setApplications((previousApplications) =>
+        previousApplications.map((app) =>
+          app._id === id ? { ...app, status: data.status } : app
+        )
+      );
+
+      alert(`Application ${status.toLowerCase()} successfully!`);
+
+    } catch (error) {
+      console.error("Status update error:", error);
+      alert(error.message);
+    } finally {
+      setUpdatingId(null);
+    }
   }
 
   const totalApplications = applications.length;
@@ -78,7 +112,7 @@ function Applications() {
           </Link>
         </nav>
 
-        <Link to="/" className="logout">Logout</Link>
+        <Link to="/logout" className="logout">Logout</Link>
       </aside>
 
       <main className="dashboard-content">
@@ -96,22 +130,22 @@ function Applications() {
 
           <div className="application-stat-card">
             <h3>Total Applications</h3>
-            <h2>{totalApplications}</h2>
+            <h2>{loading ? "..." : totalApplications}</h2>
           </div>
 
           <div className="application-stat-card accepted-stat">
             <h3>Accepted</h3>
-            <h2>{acceptedApplications}</h2>
+            <h2>{loading ? "..." : acceptedApplications}</h2>
           </div>
 
           <div className="application-stat-card pending-stat">
             <h3>Pending</h3>
-            <h2>{pendingApplications}</h2>
+            <h2>{loading ? "..." : pendingApplications}</h2>
           </div>
 
           <div className="application-stat-card rejected-stat">
             <h3>Rejected</h3>
-            <h2>{rejectedApplications}</h2>
+            <h2>{loading ? "..." : rejectedApplications}</h2>
           </div>
 
         </section>
@@ -122,75 +156,99 @@ function Applications() {
 
           <h2>All Student Applications</h2>
 
-          {applications.length === 0 ? (
+          {loading ? (
+            <p>Loading applications...</p>
+          ) : applications.length === 0 ? (
+
             <div className="empty-state">
               <h3>No applications available</h3>
               <p>Student applications will appear here.</p>
             </div>
+
           ) : (
 
-            applications.map((app) => (
+            applications.map((app) => {
 
-              <div className="application-card-modern" key={app.id}>
+              const student = app.student || {};
+              const project = app.project || {};
 
-                <div className="application-details">
+              const name = student.name || app.name || "Student";
+              const email = student.email || app.email || "Not provided";
+              const college = student.college || app.college || "Not provided";
 
-                  <div className="applicant-heading">
-                    <div>
-                      <h3>{app.name}</h3>
-                      <p>{app.college}</p>
+              const skills = student.skills || app.skills || "Not provided";
+
+              const skillText = Array.isArray(skills)
+                ? skills.join(", ")
+                : skills;
+
+              const status = app.status || "Pending";
+
+              return (
+                <div className="application-card-modern" key={app._id}>
+
+                  <div className="application-details">
+
+                    <div className="applicant-heading">
+                      <div>
+                        <h3>{name}</h3>
+                        <p>{college}</p>
+                      </div>
+
+                      <span className={`status-badge ${status.toLowerCase()}`}>
+                        {status}
+                      </span>
                     </div>
 
-                    <span className={`status-badge ${(app.status || "Pending").toLowerCase()}`}>
-                      {app.status || "Pending"}
-                    </span>
+                    <div className="application-info">
+
+                      <p>
+                        <strong>Email:</strong> {email}
+                      </p>
+
+                      <p>
+                        <strong>College:</strong> {college}
+                      </p>
+
+                      <p>
+                        <strong>Skills:</strong> {skillText}
+                      </p>
+
+                      <p>
+                        <strong>Applied Project:</strong> {project.title || "Project"}
+                      </p>
+
+                    </div>
+
                   </div>
 
-                  <div className="application-info">
-                    <p>
-                      <strong>Email:</strong> {app.email}
-                    </p>
+                  {status === "Pending" && (
 
-                    <p>
-                      <strong>College:</strong> {app.college}
-                    </p>
+                    <div className="application-actions">
 
-                    <p>
-                      <strong>Skills:</strong> {app.skills}
-                    </p>
+                      <button
+                        className="accept-button"
+                        disabled={updatingId === app._id}
+                        onClick={() => updateStatus(app._id, "Accepted")}
+                      >
+                        {updatingId === app._id ? "Updating..." : "Accept"}
+                      </button>
 
-                    <p>
-                      <strong>Applied Project:</strong> {app.project}
-                    </p>
-                  </div>
+                      <button
+                        className="reject-button"
+                        disabled={updatingId === app._id}
+                        onClick={() => updateStatus(app._id, "Rejected")}
+                      >
+                        {updatingId === app._id ? "Updating..." : "Reject"}
+                      </button>
+
+                    </div>
+
+                  )}
 
                 </div>
-
-                {(!app.status || app.status === "Pending") && (
-
-                  <div className="application-actions">
-
-                    <button
-                      className="accept-button"
-                      onClick={() => updateStatus(app.id, "Accepted")}
-                    >
-                      Accept
-                    </button>
-
-                    <button
-                      className="reject-button"
-                      onClick={() => updateStatus(app.id, "Rejected")}
-                    >
-                      Reject
-                    </button>
-
-                  </div>
-
-                )}
-
-              </div>
-
-            ))
+              );
+            })
 
           )}
 

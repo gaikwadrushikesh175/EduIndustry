@@ -1,13 +1,11 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
 function ManageProjects() {
-  const [projects, setProjects] = useState(() => {
-    return JSON.parse(localStorage.getItem("projects")) || [];
-  });
-
+  const [projects, setProjects] = useState([]);
   const [editId, setEditId] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   const [editProject, setEditProject] = useState({
     title: "",
@@ -19,24 +17,94 @@ function ManageProjects() {
     deadline: ""
   });
 
-  function handleDelete(id) {
+  // Fetch company projects from MongoDB
+  useEffect(() => {
+    async function fetchProjects() {
+      try {
+        const token = localStorage.getItem("token");
+
+        const response = await fetch(
+          "http://localhost:5000/api/projects/mine",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to load projects");
+        }
+
+        setProjects(Array.isArray(data) ? data : data.projects || []);
+
+      } catch (error) {
+        console.error("Fetch projects error:", error);
+        alert(error.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchProjects();
+  }, []);
+
+  // Delete project from MongoDB
+  async function handleDelete(id) {
     const confirmDelete = window.confirm(
       "Are you sure you want to delete this project?"
     );
 
-    if (confirmDelete) {
-      const updatedProjects = projects.filter(
-        (project) => project.id !== id
+    if (!confirmDelete) return;
+
+    try {
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(
+        `http://localhost:5000/api/projects/${id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
       );
 
-      setProjects(updatedProjects);
-      localStorage.setItem("projects", JSON.stringify(updatedProjects));
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to delete project");
+      }
+
+      setProjects((previousProjects) =>
+        previousProjects.filter((project) => project._id !== id)
+      );
+
+      alert("Project deleted successfully!");
+
+    } catch (error) {
+      console.error("Delete project error:", error);
+      alert(error.message);
     }
   }
 
+  // Open edit form
   function handleEdit(project) {
-    setEditId(project.id);
-    setEditProject({ ...project });
+    setEditId(project._id);
+
+    setEditProject({
+      title: project.title || "",
+      description: project.description || "",
+      skills: project.skills || "",
+      duration: project.duration || "",
+      projectType: project.projectType || "",
+      students: project.students || "",
+      deadline: project.deadline
+        ? new Date(project.deadline).toISOString().split("T")[0]
+        : ""
+    });
   }
 
   function handleChange(event) {
@@ -48,25 +116,51 @@ function ManageProjects() {
     });
   }
 
-  function handleUpdate(event) {
+  // Update project in MongoDB
+  async function handleUpdate(event) {
     event.preventDefault();
 
-    const updatedProjects = projects.map((project) => {
-      if (project.id === editId) {
-        return {
-          ...project,
-          ...editProject
-        };
+    try {
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(
+        `http://localhost:5000/api/projects/${editId}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            ...editProject,
+            students: Number(editProject.students)
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to update project");
       }
 
-      return project;
-    });
+      const updatedProject = data.project || data;
 
-    setProjects(updatedProjects);
-    localStorage.setItem("projects", JSON.stringify(updatedProjects));
+      setProjects((previousProjects) =>
+        previousProjects.map((project) =>
+          project._id === editId
+            ? { ...project, ...updatedProject }
+            : project
+        )
+      );
 
-    setEditId(null);
-    alert("Project updated successfully!");
+      setEditId(null);
+      alert("Project updated successfully!");
+
+    } catch (error) {
+      console.error("Update project error:", error);
+      alert(error.message);
+    }
   }
 
   return (
@@ -82,7 +176,7 @@ function ManageProjects() {
           <Link to="/applications">Applications</Link>
         </nav>
 
-        <Link to="/" className="logout">Logout</Link>
+        <Link to="/logout" className="logout">Logout</Link>
       </aside>
 
       <main className="dashboard-content">
@@ -100,7 +194,9 @@ function ManageProjects() {
         <div className="dashboard-section manage-projects-section">
           <h2>All Posted Projects</h2>
 
-          {projects.length === 0 ? (
+          {loading ? (
+            <p>Loading projects...</p>
+          ) : projects.length === 0 ? (
             <div className="empty-state">
               <h3>No projects posted yet</h3>
               <p>Post a project to start receiving student applications.</p>
@@ -110,8 +206,8 @@ function ManageProjects() {
             </div>
           ) : (
             projects.map((project) => (
-              <div className="manage-project-card" key={project.id}>
-                {editId === project.id ? (
+              <div className="manage-project-card" key={project._id}>
+                {editId === project._id ? (
                   <form onSubmit={handleUpdate} className="manage-edit-form">
                     <h3>Edit Project</h3>
 
@@ -230,7 +326,12 @@ function ManageProjects() {
                       <p><strong>Duration:</strong> {project.duration}</p>
                       <p><strong>Type:</strong> {project.projectType}</p>
                       <p><strong>Students:</strong> {project.students}</p>
-                      <p><strong>Deadline:</strong> {project.deadline}</p>
+                      <p>
+                        <strong>Deadline:</strong>{" "}
+                        {project.deadline
+                          ? new Date(project.deadline).toLocaleDateString()
+                          : "Not specified"}
+                      </p>
                       <p>
                         <strong>Status:</strong>{" "}
                         <span className="project-status">
@@ -240,14 +341,14 @@ function ManageProjects() {
 
                       <div className="project-recommendation-links">
                         <Link
-                          to={`/recommended-students/${project.id}`}
+                          to={`/recommended-students/${project._id}`}
                           className="recommendation-link"
                         >
                           Find Recommended Students
                         </Link>
 
                         <Link
-                          to={`/recommended-teams/${project.id}`}
+                          to={`/recommended-teams/${project._id}`}
                           className="team-recommendation-link"
                         >
                           Find Recommended Teams
@@ -267,7 +368,7 @@ function ManageProjects() {
                       <button
                         type="button"
                         className="delete-button"
-                        onClick={() => handleDelete(project.id)}
+                        onClick={() => handleDelete(project._id)}
                       >
                         Delete Project
                       </button>

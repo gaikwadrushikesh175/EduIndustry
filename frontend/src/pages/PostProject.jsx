@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 function PostProject() {
-
   const [project, setProject] = useState({
     title: "",
     description: "",
@@ -14,6 +13,8 @@ function PostProject() {
     deadline: ""
   });
 
+  const [loading, setLoading] = useState(false);
+
   function handleChange(event) {
     const { name, value } = event.target;
 
@@ -23,29 +24,58 @@ function PostProject() {
     });
   }
 
- function handleSubmit(event) {
-  event.preventDefault();
+  async function handleSubmit(event) {
+    event.preventDefault();
 
-  const existingProjects =
-    JSON.parse(localStorage.getItem("projects")) || [];
+    const token = localStorage.getItem("token");
 
-  const newProject = {
-    ...project,
-    id: Date.now(),
-    status: "Active"
-  };
+    if (!token) {
+      alert("Please login as a company first.");
+      return;
+    }
 
-  existingProjects.push(newProject);
+    setLoading(true);
 
-  localStorage.setItem(
-    "projects",
-    JSON.stringify(existingProjects)
-  );
+    try {
+      const response = await fetch("http://localhost:5000/api/projects", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          ...project,
+          students: Number(project.students)
+        })
+      });
 
-  alert("Project posted successfully!");
+      const data = await response.json();
 
-  console.log("Project Details:", newProject);
-}
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to post project");
+      }
+
+      alert("Project posted successfully!");
+
+      console.log("Saved Project:", data);
+
+      setProject({
+        title: "",
+        description: "",
+        skills: "",
+        duration: "",
+        projectType: "",
+        students: "",
+        deadline: ""
+      });
+
+    } catch (error) {
+      console.error("Project posting error:", error);
+      alert(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div className="dashboard">
@@ -61,7 +91,7 @@ function PostProject() {
           <Link to="/applications">Applications</Link>
         </nav>
 
-        <Link to="/" className="logout">Logout</Link>
+        <Link to="/logout" className="logout">Logout</Link>
       </aside>
 
       <main className="dashboard-content">
@@ -89,14 +119,14 @@ function PostProject() {
 
             <label>Project Description</label>
             <textarea
-  className="full-width-field"
-  name="description"
-  rows="4"
-  placeholder="Describe your project and its objectives"
-  value={project.description}
-  onChange={handleChange}
-  required
-/>
+              className="full-width-field"
+              name="description"
+              rows="4"
+              placeholder="Describe your project and its objectives"
+              value={project.description}
+              onChange={handleChange}
+              required
+            />
 
             <label>Required Skills</label>
             <input
@@ -157,9 +187,13 @@ function PostProject() {
               required
             />
 
-<button type="submit" className="post-project-button">
-  Post Project
-</button>
+            <button
+              type="submit"
+              className="post-project-button"
+              disabled={loading}
+            >
+              {loading ? "Posting..." : "Post Project"}
+            </button>
 
           </form>
 

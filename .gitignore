@@ -8,4 +8,4 @@ admin-dashboard/dist/
 # Environment files
 .env
 .env.*
-!.env.examples
+!.env.example
