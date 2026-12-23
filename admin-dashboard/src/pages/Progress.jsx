@@ -1,8 +1,10 @@
 
 import { useEffect, useState } from "react";
+import { apiFetch } from "../api";
 
 function Progress() {
     const [projects, setProjects] = useState([]);
+
     const [summary, setSummary] = useState({
         totalProjects: 0,
         completedProjects: 0,
@@ -20,20 +22,25 @@ function Progress() {
         fetchProgress();
     }, []);
 
+    // Fetch project progress from authenticated backend
     const fetchProgress = async () => {
         try {
             setLoading(true);
             setError("");
 
-            const response = await fetch("http://localhost:5000/api/progress");
-
-            if (!response.ok) {
-                throw new Error("Failed to load project progress.");
-            }
-
+            const response = await apiFetch("/api/progress");
             const data = await response.json();
 
-            setProjects(data.projects || []);
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Failed to load project progress."
+                );
+            }
+
+            setProjects(
+                Array.isArray(data.projects) ? data.projects : []
+            );
+
             setSummary(data.summary || {
                 totalProjects: 0,
                 completedProjects: 0,
@@ -41,18 +48,32 @@ function Progress() {
                 delayedProjects: 0,
                 averageProgress: 0
             });
+
         } catch (err) {
-            setError("Unable to connect to the AI engine. Please check whether the backend is running.");
+            setError(
+                err.message ||
+                "Unable to load project progress. Please check the backend."
+            );
         } finally {
             setLoading(false);
         }
     };
 
+    // Search and filter projects
     const filteredProjects = projects.filter(project => {
+        const search = searchTerm.toLowerCase();
+
+        const projectName = (project.projectName || "").toLowerCase();
+        const teamLeader = (project.teamLeader || "").toLowerCase();
+
+        const teamMembers = Array.isArray(project.teamMembers)
+            ? project.teamMembers.join(", ").toLowerCase()
+            : "";
+
         const matchesSearch =
-            project.projectName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            project.teamLeader.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            project.teamMembers.join(", ").toLowerCase().includes(searchTerm.toLowerCase());
+            projectName.includes(search) ||
+            teamLeader.includes(search) ||
+            teamMembers.includes(search);
 
         const matchesStatus =
             statusFilter === "All" ||
@@ -61,16 +82,24 @@ function Progress() {
         return matchesSearch && matchesStatus;
     });
 
+    // Status styling
     const getStatusClass = (status) => {
         if (status === "Completed") return "completed-status";
         if (status === "Delayed") return "pending-status";
         return "active-status";
     };
 
+    // Format deadline
     const formatDate = (date) => {
         if (!date) return "Not Set";
 
-        return new Date(date + "T00:00:00").toLocaleDateString(
+        const parsedDate = new Date(date + "T00:00:00");
+
+        if (Number.isNaN(parsedDate.getTime())) {
+            return "Not Set";
+        }
+
+        return parsedDate.toLocaleDateString(
             "en-IN",
             {
                 day: "numeric",
@@ -120,7 +149,7 @@ function Progress() {
 
                 <div className="stat-card">
                     <h3>Average Progress</h3>
-                    <h2>{summary.averageProgress}%</h2>
+                    <h2>{Number(summary.averageProgress || 0).toFixed(2)}%</h2>
                     <p>Overall project completion</p>
                 </div>
 
@@ -136,8 +165,11 @@ function Progress() {
                         <p>Track project progress and team task completion.</p>
                     </div>
 
-                    <button onClick={fetchProgress}>
-                        Refresh
+                    <button
+                        onClick={fetchProgress}
+                        disabled={loading}
+                    >
+                        {loading ? "Loading..." : "Refresh"}
                     </button>
                 </div>
 
@@ -175,7 +207,13 @@ function Progress() {
                 {/* ERROR */}
 
                 {!loading && error && (
-                    <p>{error}</p>
+                    <div>
+                        <p>{error}</p>
+
+                        <button onClick={fetchProgress}>
+                            Retry
+                        </button>
+                    </div>
                 )}
 
                 {/* PROJECT TABLE */}
@@ -203,23 +241,28 @@ function Progress() {
                                         <tr key={project.id}>
 
                                             <td>
-                                                <strong>{project.projectName}</strong>
+                                                <strong>
+                                                    {project.projectName}
+                                                </strong>
                                             </td>
 
                                             <td>
-                                                {project.teamMembers.join(", ")}
+                                                {Array.isArray(project.teamMembers)
+                                                    ? project.teamMembers.join(", ")
+                                                    : "Not assigned"}
                                             </td>
 
                                             <td>
-                                                {project.teamLeader}
+                                                {project.teamLeader || "Not assigned"}
                                             </td>
 
                                             <td>
                                                 <strong>
-                                                    {project.completedTasks}/{project.totalTasks}
+                                                    {project.completedTasks || 0}/
+                                                    {project.totalTasks || 0}
                                                 </strong>
                                                 <p>
-                                                    {project.pendingTasks} pending
+                                                    {project.pendingTasks || 0} pending
                                                 </p>
                                             </td>
 
@@ -230,13 +273,19 @@ function Progress() {
                                                         <div
                                                             className="progress-fill"
                                                             style={{
-                                                                width: `${project.progress}%`
+                                                                width: `${Math.min(
+                                                                    100,
+                                                                    Math.max(
+                                                                        0,
+                                                                        Number(project.progress) || 0
+                                                                    )
+                                                                )}%`
                                                             }}
                                                         ></div>
                                                     </div>
 
                                                     <span>
-                                                        {project.progress}%
+                                                        {project.progress || 0}%
                                                     </span>
 
                                                 </div>
@@ -247,7 +296,9 @@ function Progress() {
                                             </td>
 
                                             <td>
-                                                <span className={`status ${getStatusClass(project.status)}`}>
+                                                <span
+                                                    className={`status ${getStatusClass(project.status)}`}
+                                                >
                                                     {project.status}
                                                 </span>
                                             </td>
@@ -256,7 +307,10 @@ function Progress() {
                                     ))
                                 ) : (
                                     <tr>
-                                        <td colSpan="7" style={{ textAlign: "center" }}>
+                                        <td
+                                            colSpan="7"
+                                            style={{ textAlign: "center" }}
+                                        >
                                             No projects found.
                                         </td>
                                     </tr>

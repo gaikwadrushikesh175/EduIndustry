@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+import { apiFetch } from "../api";
 
 function Companies() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -13,26 +14,33 @@ function Companies() {
   const [modalMode, setModalMode] = useState("");
   const [formData, setFormData] = useState({});
 
-  // Fetch companies from backend
+  // Fetch companies from the unified backend
   const fetchCompanies = async () => {
     try {
       setLoading(true);
       setError("");
 
-      const response = await fetch(
-        "http://localhost:5000/api/companies"
-      );
+      const response = await apiFetch("/api/companies");
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error("Unable to fetch companies");
+        throw new Error(data.message || "Unable to fetch companies.");
       }
 
-      const data = await response.json();
-      setCompanies(data);
+      const formattedCompanies = data.map((company) => ({
+        ...company,
+        id: company._id,
+        name: company.companyName || "",
+        email: company.user?.email || company.email || "",
+        industry: company.industry || "",
+        projects: company.projectCount ?? company.projects ?? 0,
+        status: company.status || "Active"
+      }));
 
+      setCompanies(formattedCompanies);
     } catch (err) {
       console.error("Companies API Error:", err);
-      setError("Unable to connect to AI matching engine.");
+      setError(err.message || "Unable to load companies.");
     } finally {
       setLoading(false);
     }
@@ -78,7 +86,7 @@ function Companies() {
     }));
   };
 
-  // Save changes
+  // Local-only edit for now
   const handleSave = (e) => {
     e.preventDefault();
 
@@ -91,13 +99,13 @@ function Companies() {
     );
 
     closeModal();
-    alert("Company updated successfully!");
+    alert("Company updated in this session only.");
   };
 
-  // Delete company
+  // Local-only delete for now
   const handleDelete = (company) => {
     const confirmDelete = window.confirm(
-      `Are you sure you want to delete ${company.name}?`
+      `Are you sure you want to remove ${company.name} from this view?`
     );
 
     if (confirmDelete) {
@@ -105,7 +113,7 @@ function Companies() {
         previous.filter((item) => item.id !== company.id)
       );
 
-      alert("Company deleted successfully!");
+      alert("Company removed from this view only.");
     }
   };
 
@@ -116,7 +124,6 @@ function Companies() {
     setFormData({});
   };
 
-  // Loading state
   if (loading) {
     return (
       <section className="content-card">
@@ -125,7 +132,6 @@ function Companies() {
     );
   }
 
-  // Error state
   if (error) {
     return (
       <section className="content-card">
@@ -140,7 +146,6 @@ function Companies() {
 
   return (
     <section className="content-card">
-
       <div className="section-header">
         <h2>Registered Companies</h2>
         <span>Total Companies: {filteredCompanies.length}</span>
@@ -148,7 +153,6 @@ function Companies() {
 
       {/* Company Statistics */}
       <div className="student-stats">
-
         <div className="student-stat-box">
           <h3>{companies.length}</h3>
           <p>Total Companies</p>
@@ -156,23 +160,21 @@ function Companies() {
 
         <div className="student-stat-box">
           <h3>
-            {companies.filter(c => c.status === "Active").length}
+            {companies.filter((c) => c.status === "Active").length}
           </h3>
           <p>Active Companies</p>
         </div>
 
         <div className="student-stat-box">
           <h3>
-            {companies.filter(c => c.status === "Pending").length}
+            {companies.filter((c) => c.status === "Pending").length}
           </h3>
           <p>Pending Companies</p>
         </div>
-
       </div>
 
       {/* Search and Filter */}
       <div className="student-controls">
-
         <input
           type="text"
           placeholder="Search by company, email or industry..."
@@ -190,7 +192,6 @@ function Companies() {
           <option value="Active">Active</option>
           <option value="Pending">Pending</option>
         </select>
-
       </div>
 
       {/* Companies Table */}
@@ -212,8 +213,8 @@ function Companies() {
               filteredCompanies.map((company) => (
                 <tr key={company.id}>
                   <td>{company.name}</td>
-                  <td>{company.email}</td>
-                  <td>{company.industry}</td>
+                  <td>{company.email || "Not provided"}</td>
+                  <td>{company.industry || "Not provided"}</td>
                   <td>{company.projects}</td>
 
                   <td>
@@ -230,7 +231,6 @@ function Companies() {
 
                   <td>
                     <div className="project-actions">
-
                       <button
                         className="view-btn"
                         onClick={() => handleView(company)}
@@ -251,7 +251,6 @@ function Companies() {
                       >
                         Delete
                       </button>
-
                     </div>
                   </td>
                 </tr>
@@ -271,7 +270,6 @@ function Companies() {
       {modalMode && selectedCompany && (
         <div className="project-modal-overlay">
           <div className="project-modal">
-
             <div className="project-modal-header">
               <h2>
                 {modalMode === "view"
@@ -289,7 +287,6 @@ function Companies() {
 
             {modalMode === "view" ? (
               <div className="project-details">
-
                 <p>
                   <strong>Company Name:</strong> {selectedCompany.name}
                 </p>
@@ -316,11 +313,9 @@ function Companies() {
                 >
                   Edit Company
                 </button>
-
               </div>
             ) : (
               <form onSubmit={handleSave} className="project-edit-form">
-
                 <label>Company Name</label>
                 <input
                   name="name"
@@ -367,7 +362,6 @@ function Companies() {
                 </select>
 
                 <div className="project-modal-actions">
-
                   <button type="submit" className="save-btn">
                     Save Changes
                   </button>
@@ -379,16 +373,12 @@ function Companies() {
                   >
                     Cancel
                   </button>
-
                 </div>
-
               </form>
             )}
-
           </div>
         </div>
       )}
-
     </section>
   );
 }

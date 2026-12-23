@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+import { apiFetch } from "../api";
 
 function Projects() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -13,25 +14,46 @@ function Projects() {
   const [modalMode, setModalMode] = useState("");
   const [formData, setFormData] = useState({});
 
-  // Fetch projects from backend
-  useEffect(() => {
-    const fetchProjects = async () => {
-      try {
-        const response = await fetch("http://localhost:5000/api/projects");
+  // Fetch projects using admin authentication
+  const fetchProjects = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-        if (!response.ok) {
-          throw new Error("Failed to fetch projects.");
-        }
+      const response = await apiFetch("/api/projects");
+      const data = await response.json();
 
-        const data = await response.json();
-        setProjects(data);
-      } catch (err) {
-        setError(err.message || "Unable to connect to backend.");
-      } finally {
-        setLoading(false);
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to fetch projects.");
       }
-    };
 
+      const formattedProjects = data.map((project) => ({
+        ...project,
+        id: project.id || project._id,
+        name: project.name || project.title || "",
+        company:
+          typeof project.company === "string"
+            ? project.company
+            : project.company?.companyName || "Not assigned",
+        skills: Array.isArray(project.skills)
+          ? project.skills.join(", ")
+          : project.skills || "",
+        duration: project.duration || "Not specified",
+        difficulty: project.difficulty || "Intermediate",
+        status: project.status || "Active",
+        category: project.category || "Not specified"
+      }));
+
+      setProjects(formattedProjects);
+    } catch (err) {
+      console.error("Projects API Error:", err);
+      setError(err.message || "Unable to load projects.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchProjects();
   }, []);
 
@@ -70,7 +92,7 @@ function Projects() {
     }));
   };
 
-  // Save edited project
+  // Local-only edit for now
   const handleSave = (e) => {
     e.preventDefault();
 
@@ -82,15 +104,14 @@ function Projects() {
       )
     );
 
-    setModalMode("");
-    setSelectedProject(null);
-    alert("Project updated successfully!");
+    closeModal();
+    alert("Project updated in this session only.");
   };
 
   // Delete project
   const handleDelete = (project) => {
     const confirmDelete = window.confirm(
-      `Are you sure you want to delete "${project.name}"?`
+      `Are you sure you want to delete "${project.name}" from this view?`
     );
 
     if (confirmDelete) {
@@ -98,7 +119,7 @@ function Projects() {
         previous.filter((item) => item.id !== project.id)
       );
 
-      alert("Project deleted successfully!");
+      alert("Project removed from this view only.");
     }
   };
 
@@ -106,11 +127,11 @@ function Projects() {
   const closeModal = () => {
     setModalMode("");
     setSelectedProject(null);
+    setFormData({});
   };
 
   return (
     <section className="content-card">
-
       <div className="section-header">
         <h2>Industry Projects</h2>
         <span>Total Projects: {filteredProjects.length}</span>
@@ -118,7 +139,6 @@ function Projects() {
 
       {/* Search and Filter */}
       <div className="student-controls">
-
         <input
           type="text"
           placeholder="Search by project or company name..."
@@ -137,7 +157,6 @@ function Projects() {
           <option value="Pending">Pending</option>
           <option value="Completed">Completed</option>
         </select>
-
       </div>
 
       {/* Projects Table */}
@@ -166,6 +185,10 @@ function Projects() {
               <tr>
                 <td colSpan="7" style={{ textAlign: "center" }}>
                   {error}
+                  <br />
+                  <button className="view-btn" onClick={fetchProjects}>
+                    Try Again
+                  </button>
                 </td>
               </tr>
             ) : filteredProjects.length > 0 ? (
@@ -173,7 +196,7 @@ function Projects() {
                 <tr key={project.id}>
                   <td>{project.name}</td>
                   <td>{project.company}</td>
-                  <td>{project.skills}</td>
+                  <td>{project.skills || "Not specified"}</td>
                   <td>{project.duration}</td>
                   <td>{project.difficulty}</td>
 
@@ -232,7 +255,6 @@ function Projects() {
       {modalMode && selectedProject && (
         <div className="project-modal-overlay">
           <div className="project-modal">
-
             <div className="project-modal-header">
               <h2>
                 {modalMode === "view"
@@ -250,7 +272,6 @@ function Projects() {
 
             {modalMode === "view" ? (
               <div className="project-details">
-
                 <p>
                   <strong>Project Name:</strong> {selectedProject.name}
                 </p>
@@ -285,11 +306,9 @@ function Projects() {
                 >
                   Edit Project
                 </button>
-
               </div>
             ) : (
               <form onSubmit={handleSave} className="project-edit-form">
-
                 <label>Project Name</label>
                 <input
                   name="name"
@@ -357,14 +376,11 @@ function Projects() {
                     Cancel
                   </button>
                 </div>
-
               </form>
             )}
-
           </div>
         </div>
       )}
-
     </section>
   );
 }

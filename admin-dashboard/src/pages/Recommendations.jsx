@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { apiFetch } from "../api";
 
 function Recommendations() {
     const [recommendations, setRecommendations] = useState([]);
@@ -9,21 +10,25 @@ function Recommendations() {
     const [searchTerm, setSearchTerm] = useState("");
 
     useEffect(() => {
-        fetch("http://localhost:5000/api/recommendations")
-            .then((response) => {
+        const loadRecommendations = async () => {
+            try {
+                const response = await apiFetch("/api/recommendations");
+
                 if (!response.ok) {
-                    throw new Error("Failed to fetch recommendations");
+                    const data = await response.json();
+                    throw new Error(data.message || "Failed to fetch recommendations");
                 }
-                return response.json();
-            })
-            .then((data) => {
-                setRecommendations(data);
-                setLoading(false);
-            })
-            .catch((err) => {
+
+                const data = await response.json();
+                setRecommendations(Array.isArray(data) ? data : []);
+            } catch (err) {
                 setError(err.message);
+            } finally {
                 setLoading(false);
-            });
+            }
+        };
+
+        loadRecommendations();
     }, []);
 
     const students = [
@@ -44,9 +49,9 @@ function Recommendations() {
             String(project.studentId) === selectedStudent;
 
         const matchesSearch =
-            project.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            project.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            project.studentName.toLowerCase().includes(searchTerm.toLowerCase());
+            (project.title || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (project.category || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (project.studentName || "").toLowerCase().includes(searchTerm.toLowerCase());
 
         return matchesStudent && matchesSearch;
     });
@@ -79,8 +84,6 @@ function Recommendations() {
 
     return (
         <div className="recommendations-page">
-
-            {/* Page Header */}
             <div className="recommendations-header">
                 <div>
                     <h2>AI Project Recommendations</h2>
@@ -96,9 +99,7 @@ function Recommendations() {
                 </div>
             </div>
 
-            {/* Summary */}
             <div className="recommendation-summary">
-
                 <div className="summary-card">
                     <span>Total Recommendations</span>
                     <h3>{recommendations.length}</h3>
@@ -111,9 +112,7 @@ function Recommendations() {
 
                 <div className="summary-card">
                     <span>Available Projects</span>
-                    <h3>
-                        {new Set(recommendations.map((item) => item.id)).size}
-                    </h3>
+                    <h3>{new Set(recommendations.map((item) => item.id)).size}</h3>
                 </div>
 
                 <div className="summary-card">
@@ -124,12 +123,9 @@ function Recommendations() {
                         ).length}
                     </h3>
                 </div>
-
             </div>
 
-            {/* Filters */}
             <div className="recommendation-filters">
-
                 <input
                     type="text"
                     placeholder="Search student, project or category..."
@@ -149,22 +145,15 @@ function Recommendations() {
                         </option>
                     ))}
                 </select>
-
             </div>
 
-            {/* Recommendation Cards */}
             <div className="recommendation-list">
-
                 {filteredRecommendations.length > 0 ? (
-
                     filteredRecommendations.map((project) => (
-
                         <div
                             className="recommendation-card"
                             key={`${project.studentId}-${project.id}`}
                         >
-
-                            {/* Student Information */}
                             <div className="recommendation-student">
                                 <div>
                                     <span className="student-label">
@@ -178,9 +167,7 @@ function Recommendations() {
                                 </span>
                             </div>
 
-                            {/* Project Header */}
                             <div className="recommendation-top">
-
                                 <div className="project-info">
                                     <h3>{project.title}</h3>
                                     <span className="project-category">
@@ -192,12 +179,9 @@ function Recommendations() {
                                     <strong>{project.finalScore}%</strong>
                                     <span>Overall Match</span>
                                 </div>
-
                             </div>
 
-                            {/* Score Details */}
                             <div className="score-details">
-
                                 <div>
                                     <span>Skill Match</span>
                                     <strong>{project.matchPercentage}%</strong>
@@ -217,13 +201,10 @@ function Recommendations() {
                                     <span>Project Duration</span>
                                     <strong>{project.durationWeeks} weeks</strong>
                                 </div>
-
                             </div>
 
-                            {/* Matched Skills */}
                             <div className="recommendation-section">
                                 <h4>Matched Skills</h4>
-
                                 <div className="skill-list">
                                     {project.matchedSkills?.length > 0 ? (
                                         project.matchedSkills.map((skill, index) => (
@@ -239,10 +220,8 @@ function Recommendations() {
                                 </div>
                             </div>
 
-                            {/* Missing Skills */}
                             <div className="recommendation-section">
                                 <h4>Skills to Improve</h4>
-
                                 <div className="skill-list">
                                     {project.missingSkills?.length > 0 ? (
                                         project.missingSkills.map((skill, index) => (
@@ -258,17 +237,14 @@ function Recommendations() {
                                 </div>
                             </div>
 
-                            {/* Difficulty */}
                             <div className="recommendation-section">
                                 <h4>Project Difficulty</h4>
-
                                 <span className="difficulty-label">
-                                    {project.difficulty?.level} (
-                                    {project.difficulty?.score}%)
+                                    {project.difficulty?.level || "Not specified"} (
+                                    {project.difficulty?.score ?? 0}%)
                                 </span>
                             </div>
 
-                            {/* Learning Roadmap */}
                             <div className="recommendation-section">
                                 <h4>Learning Roadmap</h4>
 
@@ -297,27 +273,26 @@ function Recommendations() {
                                 )}
                             </div>
 
-                            {/* AI Explanation */}
                             <div className="recommendation-section">
                                 <h4>Why AI Recommended This Project</h4>
-
                                 <ul className="explanation-list">
                                     {project.explanation?.map((item, index) => (
                                         <li key={index}>{item}</li>
                                     ))}
                                 </ul>
                             </div>
-
                         </div>
                     ))
-
                 ) : (
                     <div className="no-recommendations">
                         <h3>No recommendations found</h3>
-                        <p>Try changing your search or student filter.</p>
+                        <p>
+                            {recommendations.length === 0
+                                ? "Recommendations will appear when students and projects are available."
+                                : "Try changing your search or student filter."}
+                        </p>
                     </div>
                 )}
-
             </div>
         </div>
     );
