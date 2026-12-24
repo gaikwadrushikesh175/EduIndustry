@@ -3,38 +3,8 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import API from "../services/api";
 
-const initialApplications = [
-  {
-    id: 1,
-    name: "Rahul Patil",
-    email: "rahul@gmail.com",
-    college: "PICT Pune",
-    skills: "React, JavaScript, HTML, CSS",
-    project: "E-commerce Website"
-  },
-  {
-    id: 2,
-    name: "Priya Sharma",
-    email: "priya@gmail.com",
-    college: "COEP Pune",
-    skills: "Python, Machine Learning",
-    project: "AI Chatbot"
-  },
-  {
-    id: 3,
-    name: "Amit Deshmukh",
-    email: "amit@gmail.com",
-    college: "VIT Pune",
-    skills: "Node.js, MongoDB, Express",
-    project: "Student Portal"
-  }
-];
-
 function TeamScoreBar({ label, score }) {
-  const value = Math.min(
-    100,
-    Math.max(0, Number(score) || 0)
-  );
+  const value = Math.min(100, Math.max(0, Number(score) || 0));
 
   return (
     <div className="team-score-item">
@@ -53,15 +23,23 @@ function TeamScoreBar({ label, score }) {
   );
 }
 
+function getStudentSkills(skills) {
+  if (!Array.isArray(skills)) {
+    return String(skills || "Not provided");
+  }
+
+  return skills
+    .map((skill) =>
+      typeof skill === "string" ? skill : skill?.name
+    )
+    .filter(Boolean)
+    .join(", ");
+}
+
 function Applications() {
-  const [applications, setApplications] = useState(() => {
-    try {
-      const saved = localStorage.getItem("applications");
-      return saved ? JSON.parse(saved) : initialApplications;
-    } catch {
-      return initialApplications;
-    }
-  });
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState(null);
 
   const [shortlistedCandidates, setShortlistedCandidates] = useState([]);
   const [shortlistLoading, setShortlistLoading] = useState(true);
@@ -69,7 +47,46 @@ function Applications() {
   const [shortlistedTeams, setShortlistedTeams] = useState([]);
   const [teamLoading, setTeamLoading] = useState(true);
 
-  // Load shortlisted students and AI-generated teams
+  // Fetch actual student applications from MongoDB
+  useEffect(() => {
+    async function fetchApplications() {
+      try {
+        const token = localStorage.getItem("token");
+
+        const response = await fetch(
+          "http://localhost:5000/api/applications",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message || "Failed to load applications"
+          );
+        }
+
+        const receivedApplications = Array.isArray(data)
+          ? data
+          : data.applications || [];
+
+        setApplications(receivedApplications);
+      } catch (error) {
+        console.error("Applications error:", error);
+        setApplications([]);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchApplications();
+  }, []);
+
+  // Load AI-shortlisted students and teams from localStorage
   useEffect(() => {
     let cancelled = false;
 
@@ -77,18 +94,16 @@ function Applications() {
       let projects = [];
 
       try {
-        projects = JSON.parse(
+        const savedProjects = JSON.parse(
           localStorage.getItem("projects") || "[]"
         );
 
-        if (!Array.isArray(projects)) {
-          projects = [];
-        }
+        projects = Array.isArray(savedProjects) ? savedProjects : [];
       } catch {
         projects = [];
       }
 
-      // Load individual shortlisted students
+      // Load shortlisted individual students
       try {
         const studentResults = await Promise.all(
           projects.map(async (project) => {
@@ -154,7 +169,7 @@ function Applications() {
         }
       }
 
-      // Load shortlisted AI teams using stable teamKey
+      // Load shortlisted AI teams
       try {
         const teamResults = await Promise.all(
           projects.map(async (project) => {
@@ -170,15 +185,8 @@ function Applications() {
               return [];
             }
 
-            if (!Array.isArray(savedTeamKeys)) {
-              return [];
-            }
-
-            savedTeamKeys = savedTeamKeys.filter(
-              (key) => typeof key === "string"
-            );
-
             if (
+              !Array.isArray(savedTeamKeys) ||
               savedTeamKeys.length === 0 ||
               !project.skills?.trim()
             ) {
@@ -242,7 +250,7 @@ function Applications() {
     };
   }, []);
 
-  // Remove an individual student from shortlist
+  // Remove an individual student from the AI shortlist
   function removeShortlistedStudent(projectId, studentId) {
     const storageKey = `shortlisted-${projectId}`;
 
@@ -255,10 +263,7 @@ function Applications() {
         (id) => String(id) !== String(studentId)
       );
 
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify(updatedIds)
-      );
+      localStorage.setItem(storageKey, JSON.stringify(updatedIds));
 
       setShortlistedCandidates((previous) =>
         previous.filter(
@@ -274,23 +279,20 @@ function Applications() {
     }
   }
 
-  // Remove an AI team from shortlist
+  // Remove an AI team from the shortlist
   function removeShortlistedTeam(projectId, teamKey) {
     const storageKey = `shortlisted-team-${projectId}`;
 
     try {
-      const savedTeamKeys = JSON.parse(
+      const savedKeys = JSON.parse(
         localStorage.getItem(storageKey) || "[]"
       );
 
-      const updatedTeamKeys = savedTeamKeys.filter(
+      const updatedKeys = savedKeys.filter(
         (key) => key !== teamKey
       );
 
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify(updatedTeamKeys)
-      );
+      localStorage.setItem(storageKey, JSON.stringify(updatedKeys));
 
       setShortlistedTeams((previous) =>
         previous.filter(
@@ -306,32 +308,46 @@ function Applications() {
     }
   }
 
-  // Update actual application status
-  function updateStatus(id, status) {
-    const updatedApplications = applications.map((app) =>
-      app.id === id ? { ...app, status } : app
-    );
+  // Update actual application status in MongoDB
+  async function updateStatus(id, status) {
+    try {
+      setUpdatingId(id);
 
-    setApplications(updatedApplications);
+      const token = localStorage.getItem("token");
 
-    localStorage.setItem(
-      "applications",
-      JSON.stringify(updatedApplications)
-    );
-  }
+      const response = await fetch(
+        `http://localhost:5000/api/applications/${id}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ status })
+        }
+      );
 
-  // Format student skills
-  function getStudentSkills(skills) {
-    if (!Array.isArray(skills)) {
-      return String(skills || "Not provided");
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Failed to update application"
+        );
+      }
+
+      setApplications((previous) =>
+        previous.map((app) =>
+          app._id === id
+            ? { ...app, status: data.status || status }
+            : app
+        )
+      );
+    } catch (error) {
+      console.error("Status update error:", error);
+      alert(error.message);
+    } finally {
+      setUpdatingId(null);
     }
-
-    return skills
-      .map((skill) =>
-        typeof skill === "string" ? skill : skill?.name
-      )
-      .filter(Boolean)
-      .join(", ");
   }
 
   const totalApplications = applications.length;
@@ -350,7 +366,6 @@ function Applications() {
 
   return (
     <div className="dashboard applications-page">
-
       <aside className="sidebar">
         <h2>Company Portal</h2>
 
@@ -370,8 +385,6 @@ function Applications() {
       </aside>
 
       <main className="dashboard-content applications-content">
-
-        {/* Page Header */}
         <header className="dashboard-header applications-header">
           <div>
             <span className="applications-eyebrow">
@@ -387,52 +400,43 @@ function Applications() {
 
         {/* Application Statistics */}
         <section className="application-stats">
-
           <div className="application-stat-card">
             <span className="application-stat-label">
               Total Applications
             </span>
-            <h2>{totalApplications}</h2>
+            <h2>{loading ? "..." : totalApplications}</h2>
             <span className="application-stat-note">
               All received applications
             </span>
           </div>
 
           <div className="application-stat-card accepted-stat">
-            <span className="application-stat-label">
-              Accepted
-            </span>
-            <h2>{acceptedApplications}</h2>
+            <span className="application-stat-label">Accepted</span>
+            <h2>{loading ? "..." : acceptedApplications}</h2>
             <span className="application-stat-note">
               Successfully accepted
             </span>
           </div>
 
           <div className="application-stat-card pending-stat">
-            <span className="application-stat-label">
-              Pending
-            </span>
-            <h2>{pendingApplications}</h2>
+            <span className="application-stat-label">Pending</span>
+            <h2>{loading ? "..." : pendingApplications}</h2>
             <span className="application-stat-note">
               Awaiting your decision
             </span>
           </div>
 
           <div className="application-stat-card rejected-stat">
-            <span className="application-stat-label">
-              Rejected
-            </span>
-            <h2>{rejectedApplications}</h2>
+            <span className="application-stat-label">Rejected</span>
+            <h2>{loading ? "..." : rejectedApplications}</h2>
             <span className="application-stat-note">
               Rejected applications
             </span>
           </div>
-
         </section>
 
-        {/* Shortlisted Individual Students */}
+        {/* AI Shortlisted Students */}
         <section className="applications-section applications-panel">
-
           <div className="applications-section-heading">
             <div>
               <span className="applications-eyebrow">
@@ -479,7 +483,6 @@ function Applications() {
                   key={`${student.projectId}-${student.studentId}`}
                 >
                   <div className="application-details">
-
                     <div className="applicant-heading">
                       <div>
                         <h3>{student.studentName}</h3>
@@ -498,17 +501,14 @@ function Applications() {
                         <strong>Email:</strong>{" "}
                         {student.email || "Email not provided"}
                       </p>
-
                       <p>
                         <strong>College:</strong>{" "}
                         {student.college || "Not provided"}
                       </p>
-
                       <p>
                         <strong>Skills:</strong>{" "}
                         {getStudentSkills(student.skills)}
                       </p>
-
                       <p>
                         <strong>Project:</strong>{" "}
                         {student.projectTitle}
@@ -521,7 +521,6 @@ function Applications() {
                         {Number(student.finalScore || 0).toFixed(2)}%
                       </strong>
                     </div>
-
                   </div>
 
                   <div className="application-actions">
@@ -537,17 +536,14 @@ function Applications() {
                       Remove Shortlist
                     </button>
                   </div>
-
                 </div>
               ))}
             </div>
           )}
-
         </section>
 
-        {/* Shortlisted AI Teams */}
+        {/* AI Shortlisted Teams */}
         <section className="applications-section applications-panel">
-
           <div className="applications-section-heading">
             <div>
               <span className="applications-eyebrow">
@@ -592,7 +588,6 @@ function Applications() {
                   key={`${team.projectId}-${team.teamKey}`}
                 >
                   <div className="application-details">
-
                     <div className="applicant-heading">
                       <div>
                         <h3>{team.teamName}</h3>
@@ -606,36 +601,29 @@ function Applications() {
 
                     <div className="application-info">
                       <p>
-                        <strong>Project:</strong>{" "}
-                        {team.projectTitle}
+                        <strong>Project:</strong> {team.projectTitle}
                       </p>
-
                       <p>
-                        <strong>Team Members:</strong>{" "}
-                        {team.totalMembers}
+                        <strong>Team Members:</strong> {team.totalMembers}
                       </p>
                     </div>
 
                     <div className="team-compatibility">
                       <span>Overall Compatibility</span>
                       <strong>
-                        {Number(
-                          team.compatibilityScore || 0
-                        ).toFixed(2)}%
+                        {Number(team.compatibilityScore || 0).toFixed(2)}%
                       </strong>
                     </div>
 
                     <div className="team-score-details">
                       <TeamScoreBar
                         label="Skill Coverage"
-                        score={team.skillCoverage}
+                        score={team.skillCoverage ?? team.coveragePercentage}
                       />
-
                       <TeamScoreBar
                         label="Proficiency Score"
                         score={team.proficiencyScore}
                       />
-
                       <TeamScoreBar
                         label="Team Efficiency"
                         score={team.teamEfficiency}
@@ -649,7 +637,6 @@ function Applications() {
                           ? team.coveredSkills.join(", ")
                           : "None"}
                       </p>
-
                       <p>
                         <strong>Missing Skills:</strong>{" "}
                         {team.missingSkills?.length
@@ -675,7 +662,6 @@ function Applications() {
                         ))}
                       </div>
                     </div>
-
                   </div>
 
                   <div className="application-actions">
@@ -691,17 +677,14 @@ function Applications() {
                       Remove Team
                     </button>
                   </div>
-
                 </div>
               ))}
             </div>
           )}
-
         </section>
 
-        {/* Actual Student Applications */}
+        {/* Actual Student Applications from MongoDB */}
         <section className="applications-section applications-panel">
-
           <div className="applications-section-heading">
             <div>
               <span className="applications-eyebrow">
@@ -715,85 +698,101 @@ function Applications() {
             </div>
           </div>
 
-          {applications.length === 0 ? (
+          {loading ? (
+            <div className="empty-state">
+              <h3>Loading applications...</h3>
+            </div>
+          ) : applications.length === 0 ? (
             <div className="empty-state">
               <h3>No applications available</h3>
               <p>Student applications will appear here.</p>
             </div>
           ) : (
             <div className="applications-list">
-              {applications.map((app) => (
-                <div
-                  className="application-card-modern"
-                  key={app.id}
-                >
-                  <div className="application-details">
+              {applications.map((app) => {
+                const student = app.student || {};
+                const project = app.project || {};
 
-                    <div className="applicant-heading">
-                      <div>
-                        <h3>{app.name}</h3>
-                        <p>{app.college}</p>
+                const name = student.name || app.name || "Student";
+                const email =
+                  student.email || app.email || "Not provided";
+                const college =
+                  student.college || app.college || "Not provided";
+                const skills =
+                  student.skills || app.skills || "Not provided";
+                const status = app.status || "Pending";
+                const applicationId = app._id || app.id;
+
+                return (
+                  <div
+                    className="application-card-modern"
+                    key={applicationId}
+                  >
+                    <div className="application-details">
+                      <div className="applicant-heading">
+                        <div>
+                          <h3>{name}</h3>
+                          <p>{college}</p>
+                        </div>
+
+                        <span
+                          className={`status-badge ${status.toLowerCase()}`}
+                        >
+                          {status}
+                        </span>
                       </div>
 
-                      <span
-                        className={`status-badge ${
-                          (app.status || "Pending").toLowerCase()
-                        }`}
-                      >
-                        {app.status || "Pending"}
-                      </span>
+                      <div className="application-info">
+                        <p>
+                          <strong>Email:</strong> {email}
+                        </p>
+                        <p>
+                          <strong>College:</strong> {college}
+                        </p>
+                        <p>
+                          <strong>Skills:</strong>{" "}
+                          {getStudentSkills(skills)}
+                        </p>
+                        <p>
+                          <strong>Applied Project:</strong>{" "}
+                          {project.title || app.projectTitle || "Project"}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="application-info">
-                      <p>
-                        <strong>Email:</strong> {app.email}
-                      </p>
+                    {status === "Pending" && (
+                      <div className="application-actions">
+                        <button
+                          className="accept-button"
+                          disabled={updatingId === applicationId}
+                          onClick={() =>
+                            updateStatus(applicationId, "Accepted")
+                          }
+                        >
+                          {updatingId === applicationId
+                            ? "Updating..."
+                            : "Accept"}
+                        </button>
 
-                      <p>
-                        <strong>College:</strong> {app.college}
-                      </p>
-
-                      <p>
-                        <strong>Skills:</strong>{" "}
-                        {getStudentSkills(app.skills)}
-                      </p>
-
-                      <p>
-                        <strong>Applied Project:</strong> {app.project}
-                      </p>
-                    </div>
-
+                        <button
+                          className="reject-button"
+                          disabled={updatingId === applicationId}
+                          onClick={() =>
+                            updateStatus(applicationId, "Rejected")
+                          }
+                        >
+                          {updatingId === applicationId
+                            ? "Updating..."
+                            : "Reject"}
+                        </button>
+                      </div>
+                    )}
                   </div>
-
-                  {(!app.status || app.status === "Pending") && (
-                    <div className="application-actions">
-                      <button
-                        className="accept-button"
-                        onClick={() =>
-                          updateStatus(app.id, "Accepted")
-                        }
-                      >
-                        Accept
-                      </button>
-
-                      <button
-                        className="reject-button"
-                        onClick={() =>
-                          updateStatus(app.id, "Rejected")
-                        }
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  )}
-
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
-
         </section>
-
       </main>
     </div>
   );

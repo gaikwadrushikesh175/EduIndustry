@@ -25,6 +25,7 @@ function PostProject() {
   const [project, setProject] = useState(initialProject);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -38,107 +39,176 @@ function PostProject() {
     setError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
+    const cleanedProject = {
+      title: project.title.trim(),
+      description: project.description.trim(),
+      skills: project.skills.trim(),
+      duration: project.duration,
+      projectType: project.projectType,
+      students: project.students,
+      deadline: project.deadline
+    };
+
+    // Validate required fields
+    if (
+      !cleanedProject.title ||
+      !cleanedProject.description ||
+      !cleanedProject.skills ||
+      !cleanedProject.duration ||
+      !cleanedProject.projectType ||
+      !cleanedProject.students ||
+      !cleanedProject.deadline
+    ) {
+      setError("Please complete all required fields.");
+      setMessage("");
+      return;
+    }
+
+    // Validate student count
+    const studentCount = Number(cleanedProject.students);
+
+    if (
+      !Number.isInteger(studentCount) ||
+      studentCount < 1 ||
+      studentCount > 100
+    ) {
+      setError("Students required must be between 1 and 100.");
+      setMessage("");
+      return;
+    }
+
+    // Validate deadline
+    if (cleanedProject.deadline < getTodayDate()) {
+      setError("Application deadline cannot be in the past.");
+      setMessage("");
+      return;
+    }
+
+    setLoading(true);
+    setMessage("");
+    setError("");
+
     try {
-      const cleanedProject = {
-        title: project.title.trim(),
-        description: project.description.trim(),
-        skills: project.skills.trim(),
-        duration: project.duration,
-        projectType: project.projectType,
-        students: project.students,
-        deadline: project.deadline
+      const token = localStorage.getItem("token");
+
+      const newProjectData = {
+        ...cleanedProject,
+        students: studentCount,
+        status: "Active"
       };
 
-      // Validate required fields
-      if (
-        !cleanedProject.title ||
-        !cleanedProject.description ||
-        !cleanedProject.skills ||
-        !cleanedProject.duration ||
-        !cleanedProject.projectType ||
-        !cleanedProject.students ||
-        !cleanedProject.deadline
-      ) {
-        setError("Please complete all required fields.");
-        setMessage("");
-        return;
+      let newProject;
+
+      if (token) {
+        // Save project through backend
+        const response = await fetch(
+          "http://localhost:5000/api/projects",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify(newProjectData)
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to post project");
+        }
+
+        newProject = data.project || data;
+
+        if (!newProject._id && !newProject.id) {
+          throw new Error(
+            "Project was submitted, but the server did not return a project ID."
+          );
+        }
+      } else {
+        // Prototype mode: save project in localStorage
+        const savedProjects = localStorage.getItem("projects");
+
+        const existingProjects = savedProjects
+          ? JSON.parse(savedProjects)
+          : [];
+
+        if (!Array.isArray(existingProjects)) {
+          throw new Error("Invalid projects data.");
+        }
+
+        let projectId = Date.now();
+
+        while (
+          existingProjects.some(
+            (existingProject) =>
+              String(existingProject.id) === String(projectId)
+          )
+        ) {
+          projectId++;
+        }
+
+        newProject = {
+          ...newProjectData,
+          students: String(studentCount),
+          id: projectId,
+          createdAt: new Date().toISOString()
+        };
+
+        existingProjects.push(newProject);
       }
 
-      // Validate student count
-      const studentCount = Number(cleanedProject.students);
-
-      if (
-        !Number.isInteger(studentCount) ||
-        studentCount < 1 ||
-        studentCount > 100
-      ) {
-        setError("Students required must be between 1 and 100.");
-        setMessage("");
-        return;
-      }
-
-      // Validate deadline
-      if (cleanedProject.deadline < getTodayDate()) {
-        setError("Application deadline cannot be in the past.");
-        setMessage("");
-        return;
-      }
-
-      // Load existing projects
-      const storedProjects = localStorage.getItem("projects");
-
-      const existingProjects = storedProjects
-        ? JSON.parse(storedProjects)
+      // Keep local project data updated in both modes
+      const savedProjects = localStorage.getItem("projects");
+      const existingProjects = savedProjects
+        ? JSON.parse(savedProjects)
         : [];
 
-      if (!Array.isArray(existingProjects)) {
-        throw new Error("Invalid projects data");
+      const validProjects = Array.isArray(existingProjects)
+        ? existingProjects
+        : [];
+
+      const projectId = newProject._id || newProject.id;
+
+      const alreadyExists = validProjects.some(
+        (item) =>
+          String(item._id || item.id) === String(projectId)
+      );
+
+      if (!alreadyExists) {
+        validProjects.push(newProject);
       }
-
-      // Generate a unique ID
-      let projectId = Date.now();
-
-      while (
-        existingProjects.some(
-          (existingProject) =>
-            String(existingProject.id) === String(projectId)
-        )
-      ) {
-        projectId++;
-      }
-
-      // Create new project
-      const newProject = {
-        ...cleanedProject,
-        students: String(studentCount),
-        id: projectId,
-        status: "Active",
-        createdAt: new Date().toISOString()
-      };
-
-      // Save project
-      const updatedProjects = [
-        ...existingProjects,
-        newProject
-      ];
 
       localStorage.setItem(
         "projects",
-        JSON.stringify(updatedProjects)
+        JSON.stringify(validProjects)
       );
 
       setProject({ ...initialProject });
-      setMessage("Your project has been posted successfully!");
-      setError("");
 
+      setMessage(
+        token
+          ? "Your project has been posted successfully!"
+          : "Your project has been saved successfully!"
+      );
+
+      setError("");
     } catch (err) {
       console.error("Unable to post project:", err);
-      setError("Unable to post project. Please try again.");
+      setError(err.message || "Unable to post project. Please try again.");
       setMessage("");
+    } finally {
+      setLoading(false);
     }
+  }
+
+  function handleLogout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("loggedInUser");
   }
 
   return (
@@ -160,7 +230,7 @@ function PostProject() {
           <Link to="/applications">Applications</Link>
         </nav>
 
-        <Link to="/" className="logout">
+        <Link to="/" className="logout" onClick={handleLogout}>
           Logout
         </Link>
       </aside>
@@ -367,9 +437,10 @@ function PostProject() {
               <button
                 type="submit"
                 className="post-project-button"
+                disabled={loading}
               >
-                Post Project
-                <span>→</span>
+                {loading ? "Posting..." : "Post Project"}
+                {!loading && <span>→</span>}
               </button>
 
             </div>

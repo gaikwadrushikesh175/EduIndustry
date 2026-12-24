@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 const initialFormData = {
   companyName: "",
@@ -13,9 +13,12 @@ const initialFormData = {
 };
 
 function CompanyRegister() {
+  const navigate = useNavigate();
+
   const [formData, setFormData] = useState(initialFormData);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
+  const [loading, setLoading] = useState(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -29,7 +32,7 @@ function CompanyRegister() {
     setMessageType("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     const companyName = formData.companyName.trim();
@@ -43,8 +46,8 @@ function CompanyRegister() {
       return;
     }
 
-    if (formData.password.length < 6) {
-      setMessage("Password must contain at least 6 characters.");
+    if (formData.password.length < 8) {
+      setMessage("Password must contain at least 8 characters.");
       setMessageType("error");
       return;
     }
@@ -55,44 +58,83 @@ function CompanyRegister() {
       return;
     }
 
-    const companyProfile = {
-      companyName,
-      email,
-      industry: formData.industry,
-      website,
-      location: "",
-      description
-    };
+    setLoading(true);
+    setMessage("");
+    setMessageType("");
 
     try {
+      const response = await fetch(
+        "http://localhost:5000/api/auth/register/company",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            companyName,
+            email,
+            password: formData.password,
+            industry: formData.industry,
+            website,
+            description
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Registration failed");
+      }
+
+      if (!data.token) {
+        throw new Error(
+          "Registration succeeded, but the server did not return an authentication token."
+        );
+      }
+
+      localStorage.setItem("token", data.token);
+
+      if (data.user) {
+        localStorage.setItem(
+          "loggedInUser",
+          JSON.stringify(data.user)
+        );
+      }
+
+      const companyProfile = {
+        companyName,
+        email,
+        industry: formData.industry,
+        website,
+        location: "",
+        description
+      };
+
       localStorage.setItem(
         "companyProfile",
         JSON.stringify(companyProfile)
       );
 
-      setMessage(
-        "Company profile saved successfully! Account login authentication is not enabled in this prototype."
-      );
+      setMessage("Company registered successfully!");
       setMessageType("success");
 
-      setFormData(initialFormData);
-
+      navigate("/company-dashboard");
     } catch (error) {
       console.error("Registration error:", error);
-
-      setMessage("Unable to save details. Please try again.");
+      setMessage(error.message || "Unable to register company.");
       setMessageType("error");
+    } finally {
+      setLoading(false);
     }
   }
 
   return (
     <div className="login-container">
-
       <h1>EduIndustry</h1>
       <h2>Company Registration</h2>
 
       <form onSubmit={handleSubmit}>
-
         <label htmlFor="companyName">Company Name</label>
         <input
           id="companyName"
@@ -120,10 +162,10 @@ function CompanyRegister() {
           id="password"
           type="password"
           name="password"
-          placeholder="Create password (minimum 6 characters)"
+          placeholder="Create password (minimum 8 characters)"
           value={formData.password}
           onChange={handleChange}
-          minLength="6"
+          minLength={8}
           required
         />
 
@@ -147,7 +189,9 @@ function CompanyRegister() {
           required
         >
           <option value="">Select Industry</option>
-          <option value="Information Technology">Information Technology</option>
+          <option value="Information Technology">
+            Information Technology
+          </option>
           <option value="Education">Education</option>
           <option value="Healthcare">Healthcare</option>
           <option value="Finance">Finance</option>
@@ -184,15 +228,15 @@ function CompanyRegister() {
           </p>
         )}
 
-        <button type="submit">Register</button>
-
+        <button type="submit" disabled={loading}>
+          {loading ? "Registering..." : "Register"}
+        </button>
       </form>
 
       <p>
         Already have an account?{" "}
         <Link to="/">Login here</Link>
       </p>
-
     </div>
   );
 }

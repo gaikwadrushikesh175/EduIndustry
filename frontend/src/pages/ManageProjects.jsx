@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
 const emptyProject = {
@@ -38,31 +38,122 @@ function getTodayDate() {
   return `${year}-${month}-${day}`;
 }
 
+function getProjectDate(deadline) {
+  if (!deadline) return "";
+
+  const date = new Date(deadline);
+
+  if (Number.isNaN(date.getTime())) {
+    return String(deadline).slice(0, 10);
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
 function ManageProjects() {
   const [projects, setProjects] = useState(getProjects);
   const [editId, setEditId] = useState(null);
-  const [editProject, setEditProject] = useState(emptyProject);
+  const [editProject, setEditProject] = useState({ ...emptyProject });
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  function handleDelete(id) {
+  // Load company projects
+  useEffect(() => {
+    async function fetchProjects() {
+      const token = localStorage.getItem("token");
+
+      // Prototype mode: use localStorage
+      if (!token) {
+        setProjects(getProjects());
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          "http://localhost:5000/api/projects/mine",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to load projects");
+        }
+
+        const loadedProjects = Array.isArray(data)
+          ? data
+          : data.projects || [];
+
+        setProjects(loadedProjects);
+
+        localStorage.setItem(
+          "projects",
+          JSON.stringify(loadedProjects)
+        );
+      } catch (error) {
+        console.error("Fetch projects error:", error);
+        setError(error.message || "Unable to load projects.");
+        setProjects(getProjects());
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchProjects();
+  }, []);
+
+  // Delete project
+  async function handleDelete(id) {
     const confirmDelete = window.confirm(
       "Are you sure you want to delete this project?"
     );
 
     if (!confirmDelete) return;
 
+    const token = localStorage.getItem("token");
+
     try {
+      if (token) {
+        const response = await fetch(
+          `http://localhost:5000/api/projects/${id}`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to delete project");
+        }
+      }
+
       const updatedProjects = projects.filter(
-        (project) => String(project.id) !== String(id)
+        (project) =>
+          String(project._id || project.id) !== String(id)
       );
+
+      setProjects(updatedProjects);
 
       localStorage.setItem(
         "projects",
         JSON.stringify(updatedProjects)
       );
 
-      setProjects(updatedProjects);
       setMessage("Project deleted successfully.");
       setError("");
 
@@ -70,19 +161,22 @@ function ManageProjects() {
         setEditId(null);
         setEditProject({ ...emptyProject });
       }
-    } catch (err) {
-      console.error("Unable to delete project:", err);
-      setError("Unable to delete project. Please try again.");
+    } catch (error) {
+      console.error("Delete project error:", error);
+      setError(error.message || "Unable to delete project.");
       setMessage("");
     }
   }
 
+  // Open edit form
   function handleEdit(project) {
-    setEditId(project.id);
+    setEditId(project._id || project.id);
 
     setEditProject({
       ...emptyProject,
       ...project,
+      students: String(project.students ?? ""),
+      deadline: getProjectDate(project.deadline),
       status: project.status || "Active"
     });
 
@@ -102,7 +196,8 @@ function ManageProjects() {
     setError("");
   }
 
-  function handleUpdate(event) {
+  // Update project
+  async function handleUpdate(event) {
     event.preventDefault();
 
     const updatedDetails = {
@@ -145,33 +240,81 @@ function ManageProjects() {
       return;
     }
 
+    const token = localStorage.getItem("token");
+
+    setSaving(true);
+    setMessage("");
+    setError("");
+
     try {
+      let updatedProject = {
+        ...updatedDetails,
+        students: String(studentCount)
+      };
+
+      // Update through backend when authenticated
+      if (token) {
+        const response = await fetch(
+          `http://localhost:5000/api/projects/${editId}`,
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              ...updatedDetails,
+              students: studentCount
+            })
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to update project");
+        }
+
+        updatedProject = {
+          ...updatedProject,
+          ...(data.project || data)
+        };
+      }
+
       const updatedProjects = projects.map((project) => {
-        if (String(project.id) === String(editId)) {
+        const projectId = project._id || project.id;
+
+        if (String(projectId) === String(editId)) {
           return {
             ...project,
-            ...updatedDetails,
-            students: String(studentCount)
+            ...updatedProject
           };
         }
 
         return project;
       });
 
+      setProjects(updatedProjects);
+
       localStorage.setItem(
         "projects",
         JSON.stringify(updatedProjects)
       );
 
-      setProjects(updatedProjects);
       setEditId(null);
       setEditProject({ ...emptyProject });
-      setMessage("Project updated successfully!");
+      setMessage(
+        token
+          ? "Project updated successfully!"
+          : "Project updated successfully in local storage."
+      );
       setError("");
-    } catch (err) {
-      console.error("Unable to update project:", err);
-      setError("Unable to update project. Please try again.");
+    } catch (error) {
+      console.error("Update project error:", error);
+      setError(error.message || "Unable to update project.");
       setMessage("");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -180,6 +323,11 @@ function ManageProjects() {
     setEditProject({ ...emptyProject });
     setError("");
     setMessage("");
+  }
+
+  function handleLogout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("loggedInUser");
   }
 
   const activeProjects = projects.filter(
@@ -210,7 +358,7 @@ function ManageProjects() {
           <Link to="/applications">Applications</Link>
         </nav>
 
-        <Link to="/" className="logout">
+        <Link to="/" className="logout" onClick={handleLogout}>
           Logout
         </Link>
       </aside>
@@ -295,7 +443,9 @@ function ManageProjects() {
             </span>
           </div>
 
-          {projects.length === 0 ? (
+          {loading ? (
+            <p>Loading projects...</p>
+          ) : projects.length === 0 ? (
             <div className="empty-state manage-projects-empty">
               <div className="manage-empty-icon">📂</div>
 
@@ -313,306 +463,324 @@ function ManageProjects() {
           ) : (
             <div className="manage-projects-list">
 
-              {projects.map((project) => (
-                <article
-                  className="manage-project-card"
-                  key={project.id}
-                >
+              {projects.map((project) => {
+                const projectId = project._id || project.id;
 
-                  {String(editId) === String(project.id) ? (
+                return (
+                  <article
+                    className="manage-project-card"
+                    key={projectId}
+                  >
 
-                    /* Edit Form */
-                    <form
-                      onSubmit={handleUpdate}
-                      className="manage-edit-form"
-                    >
+                    {String(editId) === String(projectId) ? (
 
-                      <div className="manage-edit-heading">
-                        <div>
-                          <span className="manage-projects-eyebrow">
-                            PROJECT SETTINGS
+                      /* Edit Form */
+                      <form
+                        onSubmit={handleUpdate}
+                        className="manage-edit-form"
+                      >
+
+                        <div className="manage-edit-heading">
+                          <div>
+                            <span className="manage-projects-eyebrow">
+                              PROJECT SETTINGS
+                            </span>
+
+                            <h3>Edit Project Details</h3>
+                          </div>
+
+                          <button
+                            type="button"
+                            className="manage-cancel-top"
+                            onClick={handleCancel}
+                          >
+                            ✕
+                          </button>
+                        </div>
+
+                        <div className="edit-form-grid">
+
+                          <div className="form-field">
+                            <label htmlFor={`edit-title-${projectId}`}>
+                              Project Title
+                            </label>
+
+                            <input
+                              id={`edit-title-${projectId}`}
+                              type="text"
+                              name="title"
+                              value={editProject.title}
+                              onChange={handleChange}
+                              required
+                            />
+                          </div>
+
+                          <div className="form-field">
+                            <label htmlFor={`edit-skills-${projectId}`}>
+                              Required Skills
+                            </label>
+
+                            <input
+                              id={`edit-skills-${projectId}`}
+                              type="text"
+                              name="skills"
+                              value={editProject.skills}
+                              onChange={handleChange}
+                              required
+                            />
+                          </div>
+
+                          <div className="form-field full-width-field">
+                            <label htmlFor={`edit-description-${projectId}`}>
+                              Description
+                            </label>
+
+                            <textarea
+                              id={`edit-description-${projectId}`}
+                              name="description"
+                              rows="4"
+                              value={editProject.description}
+                              onChange={handleChange}
+                              required
+                            />
+                          </div>
+
+                          <div className="form-field">
+                            <label htmlFor={`edit-duration-${projectId}`}>
+                              Duration
+                            </label>
+
+                            <select
+                              id={`edit-duration-${projectId}`}
+                              name="duration"
+                              value={editProject.duration}
+                              onChange={handleChange}
+                              required
+                            >
+                              <option value="">Select Duration</option>
+                              <option>1 Month</option>
+                              <option>2 Months</option>
+                              <option>3 Months</option>
+                              <option>6 Months</option>
+                              <option>More than 6 Months</option>
+                            </select>
+                          </div>
+
+                          <div className="form-field">
+                            <label htmlFor={`edit-type-${projectId}`}>
+                              Project Type
+                            </label>
+
+                            <select
+                              id={`edit-type-${projectId}`}
+                              name="projectType"
+                              value={editProject.projectType}
+                              onChange={handleChange}
+                              required
+                            >
+                              <option value="">Select Project Type</option>
+                              <option>Internship</option>
+                              <option>Academic Project</option>
+                              <option>Live Industry Project</option>
+                              <option>Research Project</option>
+                            </select>
+                          </div>
+
+                          <div className="form-field">
+                            <label htmlFor={`edit-students-${projectId}`}>
+                              Number of Students
+                            </label>
+
+                            <input
+                              id={`edit-students-${projectId}`}
+                              type="number"
+                              name="students"
+                              min="1"
+                              max="100"
+                              step="1"
+                              value={editProject.students}
+                              onChange={handleChange}
+                              required
+                            />
+                          </div>
+
+                          <div className="form-field">
+                            <label htmlFor={`edit-deadline-${projectId}`}>
+                              Application Deadline
+                            </label>
+
+                            <input
+                              id={`edit-deadline-${projectId}`}
+                              type="date"
+                              name="deadline"
+                              min={getTodayDate()}
+                              value={editProject.deadline}
+                              onChange={handleChange}
+                              required
+                            />
+                          </div>
+
+                          <div className="form-field">
+                            <label htmlFor={`edit-status-${projectId}`}>
+                              Project Status
+                            </label>
+
+                            <select
+                              id={`edit-status-${projectId}`}
+                              name="status"
+                              value={editProject.status}
+                              onChange={handleChange}
+                              required
+                            >
+                              <option value="Active">Active</option>
+                              <option value="Inactive">Inactive</option>
+                            </select>
+                          </div>
+
+                        </div>
+
+                        <div className="edit-form-actions">
+                          <button
+                            type="submit"
+                            className="save-button"
+                            disabled={saving}
+                          >
+                            {saving ? "Saving..." : "Save Changes"}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="cancel-button"
+                            onClick={handleCancel}
+                            disabled={saving}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+
+                      </form>
+
+                    ) : (
+
+                      /* Project Display Card */
+                      <>
+                        <div className="manage-project-card-top">
+
+                          <div className="manage-project-title-area">
+                            <div className="manage-project-icon">📋</div>
+
+                            <div>
+                              <h3>{project.title || "Untitled Project"}</h3>
+
+                              <span className="manage-project-type">
+                                {project.projectType || "Project"}
+                              </span>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`manage-project-status ${
+                              (project.status || "Active").toLowerCase() === "active"
+                                ? "active"
+                                : "inactive"
+                            }`}
+                          >
+                            {project.status || "Active"}
                           </span>
 
-                          <h3>Edit Project Details</h3>
                         </div>
 
-                        <button
-                          type="button"
-                          className="manage-cancel-top"
-                          onClick={handleCancel}
-                        >
-                          ✕
-                        </button>
-                      </div>
+                        <p className="manage-project-description">
+                          {project.description || "No description provided."}
+                        </p>
 
-                      <div className="edit-form-grid">
+                        <div className="manage-project-skills">
+                          <strong>Required Skills</strong>
 
-                        <div className="form-field">
-                          <label htmlFor={`edit-title-${project.id}`}>
-                            Project Title
-                          </label>
-
-                          <input
-                            id={`edit-title-${project.id}`}
-                            type="text"
-                            name="title"
-                            value={editProject.title}
-                            onChange={handleChange}
-                            required
-                          />
-                        </div>
-
-                        <div className="form-field">
-                          <label htmlFor={`edit-skills-${project.id}`}>
-                            Required Skills
-                          </label>
-
-                          <input
-                            id={`edit-skills-${project.id}`}
-                            type="text"
-                            name="skills"
-                            value={editProject.skills}
-                            onChange={handleChange}
-                            required
-                          />
-                        </div>
-
-                        <div className="form-field full-width-field">
-                          <label htmlFor={`edit-description-${project.id}`}>
-                            Description
-                          </label>
-
-                          <textarea
-                            id={`edit-description-${project.id}`}
-                            name="description"
-                            rows="4"
-                            value={editProject.description}
-                            onChange={handleChange}
-                            required
-                          />
-                        </div>
-
-                        <div className="form-field">
-                          <label htmlFor={`edit-duration-${project.id}`}>
-                            Duration
-                          </label>
-
-                          <select
-                            id={`edit-duration-${project.id}`}
-                            name="duration"
-                            value={editProject.duration}
-                            onChange={handleChange}
-                            required
-                          >
-                            <option value="">Select Duration</option>
-                            <option>1 Month</option>
-                            <option>2 Months</option>
-                            <option>3 Months</option>
-                            <option>6 Months</option>
-                            <option>More than 6 Months</option>
-                          </select>
-                        </div>
-
-                        <div className="form-field">
-                          <label htmlFor={`edit-type-${project.id}`}>
-                            Project Type
-                          </label>
-
-                          <select
-                            id={`edit-type-${project.id}`}
-                            name="projectType"
-                            value={editProject.projectType}
-                            onChange={handleChange}
-                            required
-                          >
-                            <option value="">Select Project Type</option>
-                            <option>Internship</option>
-                            <option>Academic Project</option>
-                            <option>Live Industry Project</option>
-                            <option>Research Project</option>
-                          </select>
-                        </div>
-
-                        <div className="form-field">
-                          <label htmlFor={`edit-students-${project.id}`}>
-                            Number of Students
-                          </label>
-
-                          <input
-                            id={`edit-students-${project.id}`}
-                            type="number"
-                            name="students"
-                            min="1"
-                            max="100"
-                            step="1"
-                            value={editProject.students}
-                            onChange={handleChange}
-                            required
-                          />
-                        </div>
-
-                        <div className="form-field">
-                          <label htmlFor={`edit-deadline-${project.id}`}>
-                            Application Deadline
-                          </label>
-
-                          <input
-                            id={`edit-deadline-${project.id}`}
-                            type="date"
-                            name="deadline"
-                            value={editProject.deadline}
-                            onChange={handleChange}
-                            required
-                          />
-                        </div>
-
-                        <div className="form-field">
-                          <label htmlFor={`edit-status-${project.id}`}>
-                            Project Status
-                          </label>
-
-                          <select
-                            id={`edit-status-${project.id}`}
-                            name="status"
-                            value={editProject.status}
-                            onChange={handleChange}
-                            required
-                          >
-                            <option value="Active">Active</option>
-                            <option value="Inactive">Inactive</option>
-                          </select>
-                        </div>
-
-                      </div>
-
-                      <div className="edit-form-actions">
-                        <button type="submit" className="save-button">
-                          Save Changes
-                        </button>
-
-                        <button
-                          type="button"
-                          className="cancel-button"
-                          onClick={handleCancel}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-
-                    </form>
-
-                  ) : (
-
-                    /* Project Display Card */
-                    <>
-                      <div className="manage-project-card-top">
-
-                        <div className="manage-project-title-area">
-                          <div className="manage-project-icon">📋</div>
-
-                          <div>
-                            <h3>{project.title || "Untitled Project"}</h3>
-
-                            <span className="manage-project-type">
-                              {project.projectType || "Project"}
-                            </span>
+                          <div className="manage-skill-tags">
+                            {String(project.skills || "")
+                              .split(",")
+                              .map((skill) => skill.trim())
+                              .filter(Boolean)
+                              .map((skill, index) => (
+                                <span key={`${skill}-${index}`}>
+                                  {skill}
+                                </span>
+                              ))}
                           </div>
                         </div>
 
-                        <span
-                          className={`manage-project-status ${
-                            (project.status || "Active").toLowerCase() === "active"
-                              ? "active"
-                              : "inactive"
-                          }`}
-                        >
-                          {project.status || "Active"}
-                        </span>
+                        <div className="manage-project-meta">
 
-                      </div>
+                          <div>
+                            <span>Duration</span>
+                            <strong>
+                              {project.duration || "Not specified"}
+                            </strong>
+                          </div>
 
-                      <p className="manage-project-description">
-                        {project.description || "No description provided."}
-                      </p>
+                          <div>
+                            <span>Students Required</span>
+                            <strong>
+                              {project.students || "Not specified"}
+                            </strong>
+                          </div>
 
-                      <div className="manage-project-skills">
-                        <strong>Required Skills</strong>
+                          <div>
+                            <span>Application Deadline</span>
+                            <strong>
+                              {project.deadline
+                                ? getProjectDate(project.deadline)
+                                : "Not specified"}
+                            </strong>
+                          </div>
 
-                        <div className="manage-skill-tags">
-                          {String(project.skills || "")
-                            .split(",")
-                            .map((skill) => skill.trim())
-                            .filter(Boolean)
-                            .map((skill, index) => (
-                              <span key={`${skill}-${index}`}>
-                                {skill}
-                              </span>
-                            ))}
-                        </div>
-                      </div>
-
-                      <div className="manage-project-meta">
-
-                        <div>
-                          <span>Duration</span>
-                          <strong>{project.duration || "Not specified"}</strong>
                         </div>
 
-                        <div>
-                          <span>Students Required</span>
-                          <strong>{project.students || "Not specified"}</strong>
+                        <div className="manage-project-recommendations">
+                          <span>AI Matching</span>
+
+                          <div className="project-recommendation-links">
+                            <Link
+                              to={`/recommended-students/${projectId}`}
+                              className="recommendation-link"
+                            >
+                              Find Students →
+                            </Link>
+
+                            <Link
+                              to={`/recommended-teams/${projectId}`}
+                              className="team-recommendation-link"
+                            >
+                              Find Teams →
+                            </Link>
+                          </div>
                         </div>
 
-                        <div>
-                          <span>Application Deadline</span>
-                          <strong>{project.deadline || "Not specified"}</strong>
-                        </div>
-
-                      </div>
-
-                      <div className="manage-project-recommendations">
-                        <span>AI Matching</span>
-
-                        <div className="project-recommendation-links">
-                          <Link
-                            to={`/recommended-students/${project.id}`}
-                            className="recommendation-link"
+                        <div className="manage-project-actions">
+                          <button
+                            type="button"
+                            className="edit-button"
+                            onClick={() => handleEdit(project)}
                           >
-                            Find Students →
-                          </Link>
+                            ✎ Edit Project
+                          </button>
 
-                          <Link
-                            to={`/recommended-teams/${project.id}`}
-                            className="team-recommendation-link"
+                          <button
+                            type="button"
+                            className="delete-button"
+                            onClick={() => handleDelete(projectId)}
                           >
-                            Find Teams →
-                          </Link>
+                            Delete Project
+                          </button>
                         </div>
-                      </div>
 
-                      <div className="manage-project-actions">
-                        <button
-                          type="button"
-                          className="edit-button"
-                          onClick={() => handleEdit(project)}
-                        >
-                          ✎ Edit Project
-                        </button>
+                      </>
+                    )}
 
-                        <button
-                          type="button"
-                          className="delete-button"
-                          onClick={() => handleDelete(project.id)}
-                        >
-                          Delete Project
-                        </button>
-                      </div>
-
-                    </>
-                  )}
-
-                </article>
-              ))}
+                  </article>
+                );
+              })}
 
             </div>
           )}

@@ -1,54 +1,10 @@
 
 import { useEffect, useState } from "react";
+import { apiFetch } from "../api";
 
 function Teams() {
-    const [teams, setTeams] = useState([
-        {
-            id: 1,
-            name: "Team Innovators",
-            project: "AI Healthcare Platform",
-            leader: "Rahul Sharma",
-            members: 4,
-            mentor: "Dr. Amit Kulkarni",
-            status: "Active"
-        },
-        {
-            id: 2,
-            name: "Code Warriors",
-            project: "E-commerce Website",
-            leader: "Priya Patil",
-            members: 3,
-            mentor: "Prof. Sneha Patil",
-            status: "Completed"
-        },
-        {
-            id: 3,
-            name: "Tech Titans",
-            project: "Smart Irrigation System",
-            leader: "Amit Deshmukh",
-            members: 5,
-            mentor: "Dr. Rajesh Sharma",
-            status: "Active"
-        },
-        {
-            id: 4,
-            name: "Data Geeks",
-            project: "Data Analytics Dashboard",
-            leader: "Sneha Kulkarni",
-            members: 3,
-            mentor: "Prof. Priya Deshmukh",
-            status: "Pending"
-        },
-        {
-            id: 5,
-            name: "Future Builders",
-            project: "Student Management System",
-            leader: "Karan Shah",
-            members: 4,
-            mentor: "Dr. Rahul Joshi",
-            status: "Active"
-        }
-    ]);
+    // No real team-management records are available yet.
+    const [teams, setTeams] = useState([]);
 
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
@@ -60,31 +16,28 @@ function Teams() {
     const [aiLoading, setAiLoading] = useState(true);
     const [aiError, setAiError] = useState("");
 
-    // Fetch AI-generated team
+    // Fetch AI-generated team using admin authentication
     const fetchAITeam = async () => {
         try {
             setAiLoading(true);
             setAiError("");
 
-            const response = await fetch(
-                "http://localhost:5000/api/teams"
-            );
-
-            if (!response.ok) {
-                throw new Error("Failed to fetch AI team data.");
-            }
-
+            const response = await apiFetch("/api/teams");
             const data = await response.json();
 
-            // Support both new and older API response formats
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Failed to fetch AI team data."
+                );
+            }
+
             const normalizedData = Array.isArray(data)
                 ? { team: data }
                 : data;
 
             if (!Array.isArray(normalizedData.team)) {
                 throw new Error(
-                    normalizedData.message ||
-                    "AI team data is unavailable."
+                    normalizedData.message || "Invalid AI team response."
                 );
             }
 
@@ -238,7 +191,13 @@ function Teams() {
                             Retry
                         </button>
                     </div>
-                ) : aiTeam ? (
+                ) : !aiTeam?.project ? (
+                    <div className="ai-team-message">
+                        No project or student data available for AI team
+                        formation yet. Recommendations will appear when
+                        projects and students are added.
+                    </div>
+                ) : (
                     <div className="ai-team-content">
 
                         {/* Selected Project */}
@@ -249,15 +208,15 @@ function Teams() {
                                 </span>
 
                                 <h3>
-                                    {aiTeam.project?.title ||
+                                    {aiTeam.project.title ||
                                         "Project details unavailable"}
                                 </h3>
 
                                 <p>
-                                    {aiTeam.project?.category ||
+                                    {aiTeam.project.category ||
                                         "Category unavailable"}
 
-                                    {aiTeam.project?.id &&
+                                    {aiTeam.project.id &&
                                         ` · Project ID: ${aiTeam.project.id}`}
                                 </p>
                             </div>
@@ -282,7 +241,7 @@ function Teams() {
                             </div>
 
                             <div className="ai-summary-box">
-                                <h3>{aiTeam.coveragePercentage}%</h3>
+                                <h3>{aiTeam.coveragePercentage || 0}%</h3>
                                 <p>Skill Coverage</p>
                             </div>
 
@@ -293,7 +252,9 @@ function Teams() {
 
                             <div className="ai-coverage-heading">
                                 <strong>Overall Skill Coverage</strong>
-                                <span>{aiTeam.coveragePercentage}%</span>
+                                <span>
+                                    {aiTeam.coveragePercentage || 0}%
+                                </span>
                             </div>
 
                             <div className="ai-progress-track">
@@ -318,35 +279,42 @@ function Teams() {
                             Selected Team Members
                         </h3>
 
-                        <div className="ai-members-grid">
+                        {aiTeam.team.length > 0 ? (
+                            <div className="ai-members-grid">
 
-                            {aiTeam.team.map(student => (
-                                <div
-                                    className="ai-member-card"
-                                    key={student.id}
-                                >
-                                    <h4>{student.name}</h4>
+                                {aiTeam.team.map((student, index) => (
+                                    <div
+                                        className="ai-member-card"
+                                        key={student.id || index}
+                                    >
+                                        <h4>{student.name}</h4>
 
-                                    <p className="ai-member-label">
-                                        Student ID: {student.id}
-                                    </p>
+                                        <p className="ai-member-label">
+                                            Student ID: {student.id || "N/A"}
+                                        </p>
 
-                                    <strong>Skills</strong>
+                                        <strong>Skills</strong>
 
-                                    <div className="ai-skill-list">
-                                        {student.skills.map((skill, index) => (
-                                            <span
-                                                key={index}
-                                                className="ai-skill-tag"
-                                            >
-                                                {skill.name} - Level {skill.level}
-                                            </span>
-                                        ))}
+                                        <div className="ai-skill-list">
+                                            {(student.skills || []).map(
+                                                (skill, skillIndex) => (
+                                                    <span
+                                                        key={skillIndex}
+                                                        className="ai-skill-tag"
+                                                    >
+                                                        {skill.name} - Level{" "}
+                                                        {skill.level}
+                                                    </span>
+                                                )
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
+                                ))}
 
-                        </div>
+                            </div>
+                        ) : (
+                            <p>No students selected for this project yet.</p>
+                        )}
 
                         {/* Covered and Missing Skills */}
                         <div className="ai-skills-result">
@@ -396,7 +364,7 @@ function Teams() {
                         </div>
 
                     </div>
-                ) : null}
+                )}
 
             </div>
 

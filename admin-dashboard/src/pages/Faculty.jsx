@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { apiFetch } from "../api";
 
 function Faculty() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -63,12 +64,13 @@ function Faculty() {
       setAiLoading(true);
       setAiError("");
 
-      const response = await fetch(
-        "http://localhost:5000/api/faculty-matching"
-      );
+      const response = await apiFetch("/api/faculty-matching");
 
       if (!response.ok) {
-        throw new Error("Unable to fetch AI faculty recommendations.");
+        const data = await response.json();
+        throw new Error(
+          data.message || "Unable to fetch AI faculty recommendations."
+        );
       }
 
       const data = await response.json();
@@ -130,7 +132,7 @@ function Faculty() {
     }));
   };
 
-  // Save changes
+  // Save changes (currently local UI only)
   const handleSave = (e) => {
     e.preventDefault();
 
@@ -146,7 +148,7 @@ function Faculty() {
     alert("Faculty details updated successfully!");
   };
 
-  // Delete faculty
+  // Delete faculty (currently local UI only)
   const handleDelete = (member) => {
     const confirmDelete = window.confirm(
       `Are you sure you want to delete ${member.name}?`
@@ -204,6 +206,7 @@ function Faculty() {
         ) : (
           <>
             <div className="ai-faculty-summary">
+
               <div className="ai-faculty-stat">
                 <h3>{aiFaculty.length}</h3>
                 <p>Faculty Evaluated</p>
@@ -228,6 +231,7 @@ function Faculty() {
                 </h3>
                 <p>Best Match</p>
               </div>
+
             </div>
 
             <h3 className="ai-faculty-subheading">
@@ -235,12 +239,15 @@ function Faculty() {
             </h3>
 
             <div className="ai-faculty-list">
+
               {aiFaculty.map((member, index) => (
                 <div
                   className="ai-faculty-card"
                   key={member.facultyId}
                 >
+
                   <div className="ai-faculty-card-top">
+
                     <div>
                       <span className="ai-faculty-rank">
                         #{index + 1} Recommendation
@@ -254,6 +261,7 @@ function Faculty() {
                       {member.matchPercentage}%
                       <span>Match</span>
                     </div>
+
                   </div>
 
                   <div className="ai-faculty-progress">
@@ -269,7 +277,8 @@ function Faculty() {
                     <strong>Matched Skills:</strong>
 
                     <div className="ai-faculty-tags">
-                      {member.matchedSkills.length > 0 ? (
+
+                      {member.matchedSkills?.length > 0 ? (
                         member.matchedSkills.map((skill) => (
                           <span key={skill}>{skill}</span>
                         ))
@@ -278,10 +287,13 @@ function Faculty() {
                           No matching skills
                         </span>
                       )}
+
                     </div>
                   </div>
+
                 </div>
               ))}
+
             </div>
 
             <button
@@ -292,6 +304,7 @@ function Faculty() {
             </button>
           </>
         )}
+
       </div>
 
       {/* Faculty Management */}
@@ -349,6 +362,7 @@ function Faculty() {
 
       {/* Faculty Table */}
       <div className="table-container">
+
         <table>
           <thead>
             <tr>
@@ -363,9 +377,11 @@ function Faculty() {
           </thead>
 
           <tbody>
+
             {filteredFaculty.length > 0 ? (
               filteredFaculty.map((member) => (
                 <tr key={member.id}>
+
                   <td>{member.name}</td>
                   <td>{member.email}</td>
                   <td>{member.department}</td>
@@ -410,6 +426,7 @@ function Faculty() {
 
                     </div>
                   </td>
+
                 </tr>
               ))
             ) : (
@@ -419,13 +436,16 @@ function Faculty() {
                 </td>
               </tr>
             )}
+
           </tbody>
         </table>
+
       </div>
 
       {/* View and Edit Modal */}
       {modalMode && selectedFaculty && (
         <div className="project-modal-overlay">
+
           <div className="project-modal">
 
             <div className="project-modal-header">
@@ -554,6 +574,7 @@ function Faculty() {
             )}
 
           </div>
+
         </div>
       )}
 

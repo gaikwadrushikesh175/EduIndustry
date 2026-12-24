@@ -1,8 +1,8 @@
 
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useState } from "react";
 
-// Default sample applications
+// Default sample applications for prototype mode
 const initialApplications = [
   {
     id: 1,
@@ -10,7 +10,8 @@ const initialApplications = [
     email: "rahul@gmail.com",
     college: "PICT Pune",
     skills: "React, JavaScript, HTML, CSS",
-    project: "E-commerce Website"
+    project: "E-commerce Website",
+    status: "Pending"
   },
   {
     id: 2,
@@ -18,7 +19,8 @@ const initialApplications = [
     email: "priya@gmail.com",
     college: "COEP Pune",
     skills: "Python, Machine Learning",
-    project: "AI Chatbot"
+    project: "AI Chatbot",
+    status: "Accepted"
   },
   {
     id: 3,
@@ -26,7 +28,8 @@ const initialApplications = [
     email: "amit@gmail.com",
     college: "VIT Pune",
     skills: "Node.js, MongoDB, Express",
-    project: "Student Portal"
+    project: "Student Portal",
+    status: "Pending"
   }
 ];
 
@@ -41,22 +44,112 @@ function getStoredData(key, fallback) {
 }
 
 function Dashboard() {
-  const [projects] = useState(() => {
+  const [projects, setProjects] = useState(() => {
     const data = getStoredData("projects", []);
     return Array.isArray(data) ? data : [];
   });
 
-  const [applications] = useState(() => {
+  const [applications, setApplications] = useState(() => {
     const data = getStoredData("applications", initialApplications);
     return Array.isArray(data) ? data : initialApplications;
   });
 
-  // Dashboard statistics
-  const totalProjects = projects.length;
+  const [stats, setStats] = useState({
+    total: initialApplications.length,
+    Pending: 2,
+    Shortlisted: 0,
+    Accepted: 1,
+    Rejected: 0
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function loadDashboard() {
+      const token = localStorage.getItem("token");
+
+      // Use localStorage data in prototype mode
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const headers = {
+          Authorization: `Bearer ${token}`
+        };
+
+        const [
+          projectsResponse,
+          applicationsResponse,
+          statsResponse
+        ] = await Promise.all([
+          fetch("http://localhost:5000/api/projects/mine", {
+            headers
+          }),
+          fetch("http://localhost:5000/api/applications", {
+            headers
+          }),
+          fetch("http://localhost:5000/api/applications/stats", {
+            headers
+          })
+        ]);
+
+        const projectsData = await projectsResponse.json();
+        const applicationsData = await applicationsResponse.json();
+        const statsData = await statsResponse.json();
+
+        if (
+          !projectsResponse.ok ||
+          !applicationsResponse.ok ||
+          !statsResponse.ok
+        ) {
+          throw new Error(
+            projectsData.message ||
+            applicationsData.message ||
+            statsData.message ||
+            "Failed to load dashboard"
+          );
+        }
+
+        const loadedProjects = Array.isArray(projectsData)
+          ? projectsData
+          : projectsData.projects || [];
+
+        const loadedApplications = Array.isArray(applicationsData)
+          ? applicationsData
+          : applicationsData.applications || [];
+
+        setProjects(loadedProjects);
+        setApplications(loadedApplications);
+        setStats(statsData);
+
+        localStorage.setItem(
+          "projects",
+          JSON.stringify(loadedProjects)
+        );
+
+        localStorage.setItem(
+          "applications",
+          JSON.stringify(loadedApplications)
+        );
+      } catch (error) {
+        console.error("Dashboard error:", error);
+        setError(error.message || "Unable to load dashboard data.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadDashboard();
+  }, []);
 
   const activeProjects = projects.filter(
-    (project) => project.status === "Active"
+    (project) => (project.status || "Active") === "Active"
   ).length;
+
+  const totalProjects = projects.length;
 
   const totalApplications = applications.length;
 
@@ -70,6 +163,19 @@ function Dashboard() {
 
   const recentProjects = projects.slice(0, 3);
   const recentApplications = applications.slice(0, 3);
+
+  function handleLogout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("loggedInUser");
+  }
+
+  if (loading) {
+    return (
+      <p style={{ padding: "30px" }}>
+        Loading dashboard...
+      </p>
+    );
+  }
 
   return (
     <div className="dashboard company-dashboard-page">
@@ -89,7 +195,7 @@ function Dashboard() {
           <Link to="/applications">Applications</Link>
         </nav>
 
-        <Link to="/" className="logout">
+        <Link to="/" className="logout" onClick={handleLogout}>
           Logout
         </Link>
       </aside>
@@ -123,6 +229,12 @@ function Dashboard() {
           </div>
         </header>
 
+        {error && (
+          <p className="company-profile-save-message error" role="alert">
+            {error}
+          </p>
+        )}
+
         {/* Statistics */}
         <section className="stats company-dashboard-stats">
 
@@ -148,10 +260,8 @@ function Dashboard() {
             <div className="stat-icon">👥</div>
             <div>
               <h3>Total Applications</h3>
-              <h2>{totalApplications}</h2>
-              <p>
-                {pendingApplications} awaiting review
-              </p>
+              <h2>{stats.total ?? totalApplications}</h2>
+              <p>{stats.Pending ?? pendingApplications} awaiting review</p>
             </div>
           </div>
 
@@ -159,7 +269,7 @@ function Dashboard() {
             <div className="stat-icon">🎓</div>
             <div>
               <h3>Selected Students</h3>
-              <h2>{selectedStudents}</h2>
+              <h2>{stats.Accepted ?? selectedStudents}</h2>
               <p>Accepted applications</p>
             </div>
           </div>
@@ -215,7 +325,10 @@ function Dashboard() {
         </section>
 
         {/* Recent Projects */}
-        <section className="dashboard-section company-dashboard-section" id="projects">
+        <section
+          className="dashboard-section company-dashboard-section"
+          id="projects"
+        >
 
           <div className="section-heading">
             <div>
@@ -244,69 +357,72 @@ function Dashboard() {
             </div>
           ) : (
             <div className="company-dashboard-project-list">
-              {recentProjects.map((project) => (
-                <div
-                  className="dashboard-project-card company-project-card"
-                  key={project.id}
-                >
+              {recentProjects.map((project) => {
+                const projectId = project._id || project.id;
 
-                  <div className="dashboard-project-info">
+                return (
+                  <div
+                    className="dashboard-project-card company-project-card"
+                    key={projectId}
+                  >
 
-                    <div className="company-project-heading">
-                      <div>
-                        <h3>{project.title}</h3>
-                        <p className="company-project-type">
-                          {project.projectType || "Industry Project"}
+                    <div className="dashboard-project-info">
+
+                      <div className="company-project-heading">
+                        <div>
+                          <h3>{project.title}</h3>
+                          <p className="company-project-type">
+                            {project.projectType || "Industry Project"}
+                          </p>
+                        </div>
+
+                        <span
+                          className={`company-project-status ${
+                            (project.status || "Active").toLowerCase()
+                          }`}
+                        >
+                          {project.status || "Active"}
+                        </span>
+                      </div>
+
+                      {project.description && (
+                        <p className="company-project-description">
+                          {project.description}
+                        </p>
+                      )}
+
+                      <div className="company-project-meta">
+                        <p>
+                          <strong>Skills:</strong>{" "}
+                          {project.skills || "Not specified"}
+                        </p>
+
+                        <p>
+                          <strong>Duration:</strong>{" "}
+                          {project.duration || "Not specified"}
                         </p>
                       </div>
 
-                      <span
-                        className={`company-project-status ${
-                          (project.status || "Active").toLowerCase()
-                        }`}
-                      >
-                        {project.status || "Active"}
-                      </span>
+                      <div className="project-recommendation-links">
+                        <Link
+                          to={`/recommended-students/${projectId}`}
+                          className="recommendation-link"
+                        >
+                          Recommended Students
+                        </Link>
+
+                        <Link
+                          to={`/recommended-teams/${projectId}`}
+                          className="team-recommendation-link"
+                        >
+                          Recommended Teams
+                        </Link>
+                      </div>
+
                     </div>
-
-                    {project.description && (
-                      <p className="company-project-description">
-                        {project.description}
-                      </p>
-                    )}
-
-                    <div className="company-project-meta">
-                      <p>
-                        <strong>Skills:</strong>{" "}
-                        {project.skills || "Not specified"}
-                      </p>
-
-                      <p>
-                        <strong>Duration:</strong>{" "}
-                        {project.duration || "Not specified"}
-                      </p>
-                    </div>
-
-                    <div className="project-recommendation-links">
-                      <Link
-                        to={`/recommended-students/${project.id}`}
-                        className="recommendation-link"
-                      >
-                        Recommended Students
-                      </Link>
-
-                      <Link
-                        to={`/recommended-teams/${project.id}`}
-                        className="team-recommendation-link"
-                      >
-                        Recommended Teams
-                      </Link>
-                    </div>
-
                   </div>
-
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -351,34 +467,47 @@ function Dashboard() {
             </div>
           ) : (
             <div className="company-dashboard-application-list">
-              {recentApplications.map((app) => (
-                <div
-                  className="dashboard-application-card company-recent-application"
-                  key={app.id}
-                >
+              {recentApplications.map((app) => {
+                const studentName =
+                  app.student?.name || app.name || "Student";
 
-                  <div className="company-recent-applicant">
-                    <div className="company-applicant-avatar">
-                      {app.name?.charAt(0)?.toUpperCase() || "S"}
-                    </div>
+                const college =
+                  app.student?.college || app.college || "College not provided";
 
-                    <div>
-                      <h3>{app.name}</h3>
-                      <p>{app.college || "College not provided"}</p>
-                      <small>Applied for {app.project}</small>
-                    </div>
-                  </div>
+                const projectName =
+                  app.project?.title || app.project || "Project";
 
-                  <span
-                    className={`application-status ${
-                      (app.status || "Pending").toLowerCase()
-                    }`}
+                const applicationId = app._id || app.id;
+
+                return (
+                  <div
+                    className="dashboard-application-card company-recent-application"
+                    key={applicationId}
                   >
-                    {app.status || "Pending"}
-                  </span>
 
-                </div>
-              ))}
+                    <div className="company-recent-applicant">
+                      <div className="company-applicant-avatar">
+                        {studentName.charAt(0).toUpperCase()}
+                      </div>
+
+                      <div>
+                        <h3>{studentName}</h3>
+                        <p>{college}</p>
+                        <small>Applied for {projectName}</small>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`application-status ${
+                        (app.status || "Pending").toLowerCase()
+                      }`}
+                    >
+                      {app.status || "Pending"}
+                    </span>
+
+                  </div>
+                );
+              })}
             </div>
           )}
 

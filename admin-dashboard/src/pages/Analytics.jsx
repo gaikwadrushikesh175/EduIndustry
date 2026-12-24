@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { apiFetch } from "../api";
 
 function Analytics() {
   const [analytics, setAnalytics] = useState(null);
@@ -9,13 +10,18 @@ function Analytics() {
   useEffect(() => {
     const fetchAnalytics = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/dashboard");
+        setLoading(true);
+        setError("");
+
+        const response = await apiFetch("/api/dashboard");
+        const data = await response.json();
 
         if (!response.ok) {
-          throw new Error("Failed to fetch analytics.");
+          throw new Error(
+            data.message || "Failed to fetch analytics."
+          );
         }
 
-        const data = await response.json();
         setAnalytics(data);
       } catch (err) {
         setError(err.message);
@@ -40,6 +46,7 @@ function Analytics() {
   }
 
   const averageScore = Number(analytics.averageMatchScore) || 0;
+
   const scorePercentage =
     averageScore <= 1 ? averageScore * 100 : averageScore;
 
@@ -136,7 +143,7 @@ function Analytics() {
 
       </section>
 
-      {/* Difficulty and Applications */}
+      {/* Difficulty and Platform Overview */}
       <div className="analytics-two-column">
 
         <section className="content-card">
@@ -147,6 +154,7 @@ function Analytics() {
           </p>
 
           <div className="analytics-bars">
+
             {difficultyData.length > 0 ? (
               difficultyData.map((item) => (
                 <div className="analytics-bar-item" key={item.label}>
@@ -174,8 +182,9 @@ function Analytics() {
                 </div>
               ))
             ) : (
-              <p>Difficulty distribution not available.</p>
+              <p>No project difficulty data available yet.</p>
             )}
+
           </div>
 
           <div className="analytics-total">

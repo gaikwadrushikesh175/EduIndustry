@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { apiFetch } from "../api";
 
 function Students() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -13,41 +14,47 @@ function Students() {
   const [modalMode, setModalMode] = useState("");
   const [formData, setFormData] = useState({});
 
-  // Fetch students from backend
+  // Fetch students using the admin authentication token
   useEffect(() => {
     const fetchStudents = async () => {
       try {
         setLoading(true);
         setError("");
 
-        const response = await fetch(
-          "http://localhost:5000/api/students"
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch students.");
-        }
+        const response = await apiFetch("/api/students");
 
         const data = await response.json();
 
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to fetch students.");
+        }
+
         const formattedStudents = data.map((student) => ({
           ...student,
+          id: student._id,
+          name: student.name || "",
           email: student.email || "",
           skills: Array.isArray(student.skills)
             ? student.skills
                 .map((skill) =>
-                  `${skill.name} (Level ${skill.level})`
+                  typeof skill === "string"
+                    ? skill
+                    : skill.name
                 )
                 .join(", ")
             : student.skills || "",
+          interests: Array.isArray(student.interests)
+            ? student.interests
+            : String(student.interests || "")
+                .split(/[,;\n]/)
+                .map((item) => item.trim())
+                .filter(Boolean),
           status: student.status || "Active"
         }));
 
         setStudents(formattedStudents);
       } catch (err) {
-        setError(
-          "Unable to connect to the AI matching engine. Please check whether the backend is running."
-        );
+        setError(err.message || "Unable to load students.");
       } finally {
         setLoading(false);
       }
@@ -56,7 +63,6 @@ function Students() {
     fetchStudents();
   }, []);
 
-  // Search and filter
   const filteredStudents = students.filter((student) => {
     const matchesSearch =
       student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -69,20 +75,17 @@ function Students() {
     return matchesSearch && matchesStatus;
   });
 
-  // View student
   const handleView = (student) => {
     setSelectedStudent(student);
     setModalMode("view");
   };
 
-  // Edit student
   const handleEdit = (student) => {
     setSelectedStudent(student);
     setFormData({ ...student });
     setModalMode("edit");
   };
 
-  // Update form
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -92,7 +95,7 @@ function Students() {
     }));
   };
 
-  // Save student changes
+  // Local-only edit for now; database update will be integrated separately.
   const handleSave = (e) => {
     e.preventDefault();
 
@@ -105,13 +108,13 @@ function Students() {
     );
 
     closeModal();
-    alert("Student updated successfully!");
+    alert("Student updated in this session only.");
   };
 
-  // Delete student
+  // Local-only delete for now; database deletion will be integrated separately.
   const handleDelete = (student) => {
     const confirmDelete = window.confirm(
-      `Are you sure you want to delete ${student.name}?`
+      `Are you sure you want to remove ${student.name} from this view?`
     );
 
     if (confirmDelete) {
@@ -119,11 +122,10 @@ function Students() {
         previous.filter((item) => item.id !== student.id)
       );
 
-      alert("Student deleted successfully!");
+      alert("Student removed from this view only.");
     }
   };
 
-  // Close modal
   const closeModal = () => {
     setModalMode("");
     setSelectedStudent(null);
@@ -132,13 +134,11 @@ function Students() {
 
   return (
     <section className="content-card">
-
       <div className="section-header">
         <h2>Registered Students</h2>
         <span>Total Students: {filteredStudents.length}</span>
       </div>
 
-      {/* Student Statistics */}
       <div className="student-stats">
         <div className="student-stat-box">
           <h3>{students.length}</h3>
@@ -147,22 +147,20 @@ function Students() {
 
         <div className="student-stat-box">
           <h3>
-            {students.filter(s => s.status === "Active").length}
+            {students.filter((s) => s.status === "Active").length}
           </h3>
           <p>Active Students</p>
         </div>
 
         <div className="student-stat-box">
           <h3>
-            {students.filter(s => s.status === "Pending").length}
+            {students.filter((s) => s.status === "Pending").length}
           </h3>
           <p>Pending Students</p>
         </div>
       </div>
 
-      {/* Search and Filter */}
       <div className="student-controls">
-
         <input
           type="text"
           placeholder="Search by name, email or skills..."
@@ -180,12 +178,9 @@ function Students() {
           <option value="Active">Active</option>
           <option value="Pending">Pending</option>
         </select>
-
       </div>
 
-      {/* Students Table */}
       <div className="table-container">
-
         {loading ? (
           <p>Loading students...</p>
         ) : error ? (
@@ -209,7 +204,6 @@ function Students() {
                     <td>{student.name}</td>
                     <td>{student.email || "Not provided"}</td>
                     <td>{student.skills || "No skills added"}</td>
-
                     <td>
                       <span
                         className={`status ${
@@ -221,10 +215,8 @@ function Students() {
                         {student.status}
                       </span>
                     </td>
-
                     <td>
                       <div className="project-actions">
-
                         <button
                           className="view-btn"
                           onClick={() => handleView(student)}
@@ -245,7 +237,6 @@ function Students() {
                         >
                           Delete
                         </button>
-
                       </div>
                     </td>
                   </tr>
@@ -260,14 +251,11 @@ function Students() {
             </tbody>
           </table>
         )}
-
       </div>
 
-      {/* View and Edit Modal */}
       {modalMode && selectedStudent && (
         <div className="project-modal-overlay">
           <div className="project-modal">
-
             <div className="project-modal-header">
               <h2>
                 {modalMode === "view"
@@ -285,7 +273,6 @@ function Students() {
 
             {modalMode === "view" ? (
               <div className="project-details">
-
                 <p>
                   <strong>Name:</strong> {selectedStudent.name}
                 </p>
@@ -296,12 +283,13 @@ function Students() {
                 </p>
 
                 <p>
-                  <strong>Technical Skills:</strong> {selectedStudent.skills}
+                  <strong>Technical Skills:</strong>{" "}
+                  {selectedStudent.skills || "Not provided"}
                 </p>
 
                 <p>
                   <strong>Interests:</strong>{" "}
-                  {selectedStudent.interests?.join(", ") || "Not provided"}
+                  {selectedStudent.interests.join(", ") || "Not provided"}
                 </p>
 
                 <p>
@@ -319,11 +307,9 @@ function Students() {
                 >
                   Edit Student
                 </button>
-
               </div>
             ) : (
               <form onSubmit={handleSave} className="project-edit-form">
-
                 <label>Student Name</label>
                 <input
                   name="name"
@@ -359,7 +345,6 @@ function Students() {
                 </select>
 
                 <div className="project-modal-actions">
-
                   <button type="submit" className="save-btn">
                     Save Changes
                   </button>
@@ -371,16 +356,12 @@ function Students() {
                   >
                     Cancel
                   </button>
-
                 </div>
-
               </form>
             )}
-
           </div>
         </div>
       )}
-
     </section>
   );
 }
