@@ -7,7 +7,7 @@ const students = [
             { name: "Python", level: 3 },
             { name: "React", level: 2 },
             { name: "MongoDB", level: 1 },
-            { name: "JS", level: 3 },
+            { name: "JavaScript", level: 3 },
             { name: "HTML", level: 3 },
             { name: "CSS", level: 2 }
         ],
@@ -61,6 +61,30 @@ const students = [
         ],
         interests: ["Web Development"],
         availableDurationWeeks: 10
+    },
+
+    {
+        id: 6,
+        name: "Neha",
+        skills: [
+            { name: "Node.js", level: 3 },
+            { name: "Express.js", level: 3 },
+            { name: "JavaScript", level: 3 }
+        ],
+        interests: ["Web Development"],
+        availableDurationWeeks: 8
+    },
+
+    {
+        id: 7,
+        name: "Karan",
+        skills: [
+            { name: "Node.js", level: 2 },
+            { name: "MongoDB", level: 3 },
+            { name: "Express.js", level: 2 }
+        ],
+        interests: ["Web Development"],
+        availableDurationWeeks: 8
     }
 ];
 

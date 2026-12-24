@@ -2,168 +2,381 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-function PostProject() {
+const initialProject = {
+  title: "",
+  description: "",
+  skills: "",
+  duration: "",
+  projectType: "",
+  students: "",
+  deadline: ""
+};
 
-  const [project, setProject] = useState({
-    title: "",
-    description: "",
-    skills: "",
-    duration: "",
-    projectType: "",
-    students: "",
-    deadline: ""
-  });
+function getTodayDate() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function PostProject() {
+  const [project, setProject] = useState(initialProject);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
   function handleChange(event) {
     const { name, value } = event.target;
 
-    setProject({
-      ...project,
+    setProject((previous) => ({
+      ...previous,
       [name]: value
-    });
+    }));
+
+    setMessage("");
+    setError("");
   }
 
- function handleSubmit(event) {
-  event.preventDefault();
+  function handleSubmit(event) {
+    event.preventDefault();
 
-  const existingProjects =
-    JSON.parse(localStorage.getItem("projects")) || [];
+    try {
+      const cleanedProject = {
+        title: project.title.trim(),
+        description: project.description.trim(),
+        skills: project.skills.trim(),
+        duration: project.duration,
+        projectType: project.projectType,
+        students: project.students,
+        deadline: project.deadline
+      };
 
-  const newProject = {
-    ...project,
-    id: Date.now(),
-    status: "Active"
-  };
+      // Validate required fields
+      if (
+        !cleanedProject.title ||
+        !cleanedProject.description ||
+        !cleanedProject.skills ||
+        !cleanedProject.duration ||
+        !cleanedProject.projectType ||
+        !cleanedProject.students ||
+        !cleanedProject.deadline
+      ) {
+        setError("Please complete all required fields.");
+        setMessage("");
+        return;
+      }
 
-  existingProjects.push(newProject);
+      // Validate student count
+      const studentCount = Number(cleanedProject.students);
 
-  localStorage.setItem(
-    "projects",
-    JSON.stringify(existingProjects)
-  );
+      if (
+        !Number.isInteger(studentCount) ||
+        studentCount < 1 ||
+        studentCount > 100
+      ) {
+        setError("Students required must be between 1 and 100.");
+        setMessage("");
+        return;
+      }
 
-  alert("Project posted successfully!");
+      // Validate deadline
+      if (cleanedProject.deadline < getTodayDate()) {
+        setError("Application deadline cannot be in the past.");
+        setMessage("");
+        return;
+      }
 
-  console.log("Project Details:", newProject);
-}
+      // Load existing projects
+      const storedProjects = localStorage.getItem("projects");
+
+      const existingProjects = storedProjects
+        ? JSON.parse(storedProjects)
+        : [];
+
+      if (!Array.isArray(existingProjects)) {
+        throw new Error("Invalid projects data");
+      }
+
+      // Generate a unique ID
+      let projectId = Date.now();
+
+      while (
+        existingProjects.some(
+          (existingProject) =>
+            String(existingProject.id) === String(projectId)
+        )
+      ) {
+        projectId++;
+      }
+
+      // Create new project
+      const newProject = {
+        ...cleanedProject,
+        students: String(studentCount),
+        id: projectId,
+        status: "Active",
+        createdAt: new Date().toISOString()
+      };
+
+      // Save project
+      const updatedProjects = [
+        ...existingProjects,
+        newProject
+      ];
+
+      localStorage.setItem(
+        "projects",
+        JSON.stringify(updatedProjects)
+      );
+
+      setProject({ ...initialProject });
+      setMessage("Your project has been posted successfully!");
+      setError("");
+
+    } catch (err) {
+      console.error("Unable to post project:", err);
+      setError("Unable to post project. Please try again.");
+      setMessage("");
+    }
+  }
 
   return (
-    <div className="dashboard">
+    <div className="dashboard post-project-page">
 
+      {/* Sidebar */}
       <aside className="sidebar">
         <h2>Company Portal</h2>
 
         <nav>
           <Link to="/company-dashboard">Dashboard</Link>
           <Link to="/company-profile">Company Profile</Link>
-          <Link to="/post-project">Post Project</Link>
+
+          <Link to="/post-project" className="active-link">
+            Post Project
+          </Link>
+
           <Link to="/manage-projects">My Projects</Link>
           <Link to="/applications">Applications</Link>
         </nav>
 
-        <Link to="/" className="logout">Logout</Link>
+        <Link to="/" className="logout">
+          Logout
+        </Link>
       </aside>
 
-      <main className="dashboard-content">
+      {/* Main Content */}
+      <main className="dashboard-content post-project-content">
 
-        <header className="dashboard-header">
+        <header className="dashboard-header post-project-header">
           <div>
+            <span className="post-project-eyebrow">
+              PROJECT MANAGEMENT
+            </span>
+
             <h1>Post a New Project</h1>
-            <p>Share an industry project with talented students.</p>
+
+            <p>
+              Share an industry project and connect with talented students
+              who have the skills to bring your ideas to life.
+            </p>
           </div>
         </header>
 
-        <div className="profile-container post-project-container">
+        {/* Project Form */}
+        <section className="profile-container post-project-container">
 
-          <form onSubmit={handleSubmit} className="post-project-form">
+          <div className="post-project-form-heading">
+            <div className="post-project-heading-icon">
+              <span>＋</span>
+            </div>
 
-            <label>Project Title</label>
-            <input
-              type="text"
-              name="title"
-              placeholder="Enter project title"
-              value={project.title}
-              onChange={handleChange}
-              required
-            />
+            <div>
+              <h2>Project Details</h2>
 
-            <label>Project Description</label>
-            <textarea
-  className="full-width-field"
-  name="description"
-  rows="4"
-  placeholder="Describe your project and its objectives"
-  value={project.description}
-  onChange={handleChange}
-  required
-/>
+              <p>
+                Provide the information students need before applying.
+              </p>
+            </div>
+          </div>
 
-            <label>Required Skills</label>
-            <input
-              type="text"
-              name="skills"
-              placeholder="Example: React, Node.js, MongoDB"
-              value={project.skills}
-              onChange={handleChange}
-              required
-            />
+          <form
+            onSubmit={handleSubmit}
+            className="post-project-form"
+          >
 
-            <label>Project Duration</label>
-            <select
-              name="duration"
-              value={project.duration}
-              onChange={handleChange}
-              required
-            >
-              <option value="">Select Duration</option>
-              <option>1 Month</option>
-              <option>2 Months</option>
-              <option>3 Months</option>
-              <option>6 Months</option>
-              <option>More than 6 Months</option>
-            </select>
+            {/* Project Title */}
+            <div className="post-project-field">
+              <label htmlFor="project-title">
+                Project Title <span>*</span>
+              </label>
 
-            <label>Project Type</label>
-            <select
-              name="projectType"
-              value={project.projectType}
-              onChange={handleChange}
-              required
-            >
-              <option value="">Select Project Type</option>
-              <option>Internship</option>
-              <option>Academic Project</option>
-              <option>Live Industry Project</option>
-              <option>Research Project</option>
-            </select>
+              <input
+                id="project-title"
+                type="text"
+                name="title"
+                placeholder="e.g. Student Management System"
+                value={project.title}
+                onChange={handleChange}
+                required
+              />
+            </div>
 
-            <label>Number of Students Required</label>
-            <input
-              type="number"
-              name="students"
-              min="1"
-              placeholder="Enter number of students"
-              value={project.students}
-              onChange={handleChange}
-              required
-            />
+            {/* Project Type */}
+            <div className="post-project-field">
+              <label htmlFor="project-type">
+                Project Type <span>*</span>
+              </label>
 
-            <label>Application Deadline</label>
-            <input
-              type="date"
-              name="deadline"
-              value={project.deadline}
-              onChange={handleChange}
-              required
-            />
+              <select
+                id="project-type"
+                name="projectType"
+                value={project.projectType}
+                onChange={handleChange}
+                required
+              >
+                <option value="">Select project type</option>
+                <option>Internship</option>
+                <option>Academic Project</option>
+                <option>Live Industry Project</option>
+                <option>Research Project</option>
+              </select>
+            </div>
 
-<button type="submit" className="post-project-button">
-  Post Project
-</button>
+            {/* Description */}
+            <div className="post-project-field post-project-full-width">
+              <label htmlFor="project-description">
+                Project Description <span>*</span>
+              </label>
+
+              <textarea
+                id="project-description"
+                name="description"
+                rows="5"
+                placeholder="Explain your project objectives, expected work and outcomes..."
+                value={project.description}
+                onChange={handleChange}
+                required
+              />
+
+              <small>
+                Include enough detail to help students understand the project.
+              </small>
+            </div>
+
+            {/* Skills */}
+            <div className="post-project-field post-project-full-width">
+              <label htmlFor="project-skills">
+                Required Skills <span>*</span>
+              </label>
+
+              <input
+                id="project-skills"
+                type="text"
+                name="skills"
+                placeholder="e.g. React, Node.js, MongoDB, Python"
+                value={project.skills}
+                onChange={handleChange}
+                required
+              />
+
+              <small>
+                Separate multiple skills using commas. These skills are used
+                by the AI recommendation engine.
+              </small>
+            </div>
+
+            {/* Duration */}
+            <div className="post-project-field">
+              <label htmlFor="project-duration">
+                Project Duration <span>*</span>
+              </label>
+
+              <select
+                id="project-duration"
+                name="duration"
+                value={project.duration}
+                onChange={handleChange}
+                required
+              >
+                <option value="">Select duration</option>
+                <option>1 Month</option>
+                <option>2 Months</option>
+                <option>3 Months</option>
+                <option>6 Months</option>
+                <option>More than 6 Months</option>
+              </select>
+            </div>
+
+            {/* Students */}
+            <div className="post-project-field">
+              <label htmlFor="project-students">
+                Students Required <span>*</span>
+              </label>
+
+              <input
+                id="project-students"
+                type="number"
+                name="students"
+                min="1"
+                max="100"
+                step="1"
+                placeholder="e.g. 3"
+                value={project.students}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
+            {/* Deadline */}
+            <div className="post-project-field">
+              <label htmlFor="project-deadline">
+                Application Deadline <span>*</span>
+              </label>
+
+              <input
+                id="project-deadline"
+                type="date"
+                name="deadline"
+                min={getTodayDate()}
+                value={project.deadline}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
+            {/* Submission */}
+            <div className="post-project-submit-area">
+
+              <div className="post-project-feedback">
+
+                {message && (
+                  <p className="post-project-success" role="status">
+                    ✓ {message}
+                  </p>
+                )}
+
+                {error && (
+                  <p className="post-project-error" role="alert">
+                    {error}
+                  </p>
+                )}
+
+              </div>
+
+              <button
+                type="submit"
+                className="post-project-button"
+              >
+                Post Project
+                <span>→</span>
+              </button>
+
+            </div>
 
           </form>
 
-        </div>
+        </section>
 
       </main>
     </div>

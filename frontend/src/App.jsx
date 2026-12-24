@@ -1,5 +1,5 @@
 
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, useNavigate } from "react-router-dom";
 
 import CompanyRegister from "./pages/CompanyRegister";
 import Dashboard from "./pages/Dashboard";
@@ -13,38 +13,48 @@ import RecommendedTeams from "./pages/RecommendedTeams";
 import "./App.css";
 
 function CompanyLogin() {
+  const navigate = useNavigate();
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    // Preview navigation only.
+    // Real authentication will be connected through the backend later.
+    navigate("/company-dashboard");
+  }
+
   return (
     <div className="login-container">
-      <h1>Industry–Student Project Platform</h1>
+      <h1>EduIndustry</h1>
       <h2>Company Login</h2>
 
-      <form>
-        <label>Company Email</label>
+      <form onSubmit={handleSubmit}>
+        <label htmlFor="loginEmail">Company Email</label>
         <input
+          id="loginEmail"
           type="email"
           placeholder="Enter company email"
           required
         />
 
-        <label>Password</label>
+        <label htmlFor="loginPassword">Password</label>
         <input
+          id="loginPassword"
           type="password"
           placeholder="Enter password"
           required
         />
 
-        <button type="submit">Login</button>
+        <button type="submit">Preview Dashboard</button>
       </form>
 
       <p>
         Don't have an account?{" "}
-        <a href="/company-register">Register here</a>
+        <Link to="/company-register">Register here</Link>
       </p>
 
-      <p>
-        <a href="/company-dashboard">
-          Preview Company Dashboard
-        </a>
+      <p className="login-preview-note">
+        Prototype mode: credentials are not verified yet.
       </p>
     </div>
   );
@@ -55,14 +65,37 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<CompanyLogin />} />
-        <Route path="/company-register" element={<CompanyRegister />} />
-        <Route path="/company-dashboard" element={<Dashboard />} />
-        <Route path="/company-profile" element={<CompanyProfile />} />
-        <Route path="/post-project" element={<PostProject />} />
-        <Route path="/manage-projects" element={<ManageProjects />} />
-        <Route path="/applications" element={<Applications />} />
 
-        {/* Recommendation Pages */}
+        <Route
+          path="/company-register"
+          element={<CompanyRegister />}
+        />
+
+        <Route
+          path="/company-dashboard"
+          element={<Dashboard />}
+        />
+
+        <Route
+          path="/company-profile"
+          element={<CompanyProfile />}
+        />
+
+        <Route
+          path="/post-project"
+          element={<PostProject />}
+        />
+
+        <Route
+          path="/manage-projects"
+          element={<ManageProjects />}
+        />
+
+        <Route
+          path="/applications"
+          element={<Applications />}
+        />
+
         <Route
           path="/recommended-students/:projectId"
           element={<RecommendedStudents />}
