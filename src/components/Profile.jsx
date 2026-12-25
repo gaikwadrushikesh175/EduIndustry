@@ -1,72 +1,164 @@
+
 import { useEffect, useState } from 'react';
 
+const API_URL = 'http://localhost:5000/api';
+
 function Profile({ loggedInUser }) {
-    const profileKey = loggedInUser?.email?.toLowerCase() || 'guest';
+    const [profile, setProfile] = useState({
+        name: loggedInUser?.fullName || '',
+        email: loggedInUser?.email || '',
+        branch: '',
+        skills: [],
+        interests: []
+    });
+
     const [isEditing, setIsEditing] = useState(false);
     const [isEditingSkills, setIsEditingSkills] = useState(false);
-
-    const [name, setName] = useState(() => {
-        return localStorage.getItem(`studentName_${profileKey}`) ||
-            loggedInUser?.fullName ||
-            'Student Name';
-    });
-
-    const [email, setEmail] = useState(() => {
-        return localStorage.getItem(`studentEmail_${profileKey}`) ||
-            loggedInUser?.email ||
-            '';
-    });
-    const [branch, setBranch] = useState(() => {
-        return localStorage.getItem('studentBranch') || 'Computer Engineering';
-    });
-    const [skills, setSkills] = useState(() => {
-        const savedSkills = localStorage.getItem('studentSkills');
-
-        return savedSkills
-            ? JSON.parse(savedSkills)
-            : ['C++', 'Python', 'React', 'SQL', 'JavaScript'];
-    });
-
-    const [interests, setInterests] = useState(() => {
-        const savedInterests = localStorage.getItem('studentInterests');
-
-        return savedInterests
-            ? JSON.parse(savedInterests)
-            : ['Data Analytics', 'Artificial Intelligence', 'Web Development'];
-    });
-
     const [newSkill, setNewSkill] = useState('');
     const [newInterest, setNewInterest] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
 
+    const token = localStorage.getItem('token');
+
+    // Load actual student profile from MongoDB
     useEffect(() => {
-        localStorage.setItem(`studentName_${profileKey}`, name);
-    }, [name, profileKey]);
-    useEffect(() => {
-        localStorage.setItem(`studentEmail_${profileKey}`, email);
-    }, [email, profileKey]);
-    useEffect(() => {
-        localStorage.setItem('studentBranch', branch);
-    }, [branch]);
-    useEffect(() => {
-        localStorage.setItem(
-            'studentSkills',
-            JSON.stringify(skills)
-        );
-    }, [skills]);
-    useEffect(() => {
-        localStorage.setItem(
-            'studentInterests',
-            JSON.stringify(interests)
-        );
-    }, [interests]);
+        async function loadProfile() {
+            try {
+                const response = await fetch(`${API_URL}/students/me`, {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || 'Unable to load profile');
+                }
+
+                setProfile({
+                    name: data.name || '',
+                    email: data.email || loggedInUser?.email || '',
+                    branch: data.branch || '',
+                    skills: data.skills
+                        ? data.skills.split(',').map(s => s.trim()).filter(Boolean)
+                        : [],
+                    interests: data.interests
+                        ? data.interests.split(',').map(s => s.trim()).filter(Boolean)
+                        : []
+                });
+
+            } catch (error) {
+                alert(error.message);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        if (token) {
+            loadProfile();
+        } else {
+            setLoading(false);
+        }
+    }, [token, loggedInUser?.email]);
+
+    // Save profile details
+    async function saveProfile() {
+        try {
+            setSaving(true);
+
+            const response = await fetch(`${API_URL}/students/me`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    name: profile.name,
+                    branch: profile.branch
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Profile update failed');
+            }
+
+            setProfile(prev => ({
+                ...prev,
+                name: data.name || prev.name,
+                branch: data.branch || ''
+            }));
+
+            setIsEditing(false);
+            alert('Profile updated successfully!');
+
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    // Save skills and interests
+    async function saveSkills() {
+        try {
+            setSaving(true);
+
+            const response = await fetch(`${API_URL}/students/me`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    skills: profile.skills,
+                    interests: profile.interests
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Update failed');
+            }
+
+            setProfile(prev => ({
+                ...prev,
+                skills: data.skills
+                    ? data.skills.split(',').map(s => s.trim()).filter(Boolean)
+                    : [],
+                interests: data.interests
+                    ? data.interests.split(',').map(s => s.trim()).filter(Boolean)
+                    : []
+            }));
+
+            setIsEditingSkills(false);
+            alert('Skills and interests updated successfully!');
+
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            setSaving(false);
+        }
+    }
 
     function addSkill() {
         const value = newSkill.trim();
 
-        if (value && !skills.some(
-            skill => skill.toLowerCase() === value.toLowerCase()
-        )) {
-            setSkills([...skills, value]);
+        if (
+            value &&
+            !profile.skills.some(
+                skill => skill.toLowerCase() === value.toLowerCase()
+            )
+        ) {
+            setProfile(prev => ({
+                ...prev,
+                skills: [...prev.skills, value]
+            }));
+
             setNewSkill('');
         }
     }
@@ -74,12 +166,23 @@ function Profile({ loggedInUser }) {
     function addInterest() {
         const value = newInterest.trim();
 
-        if (value && !interests.some(
-            interest => interest.toLowerCase() === value.toLowerCase()
-        )) {
-            setInterests([...interests, value]);
+        if (
+            value &&
+            !profile.interests.some(
+                interest => interest.toLowerCase() === value.toLowerCase()
+            )
+        ) {
+            setProfile(prev => ({
+                ...prev,
+                interests: [...prev.interests, value]
+            }));
+
             setNewInterest('');
         }
+    }
+
+    if (loading) {
+        return <p>Loading your profile...</p>;
     }
 
     return (
@@ -95,7 +198,7 @@ function Profile({ loggedInUser }) {
             <div className="profile-card">
 
                 <div className="profile-avatar">
-                    {name.charAt(0).toUpperCase()}
+                    {profile.name.charAt(0).toUpperCase() || 'S'}
                 </div>
 
                 <div className="profile-details">
@@ -103,35 +206,58 @@ function Profile({ loggedInUser }) {
                     {isEditing ? (
                         <>
                             <input
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
+                                value={profile.name}
+                                onChange={(e) =>
+                                    setProfile({
+                                        ...profile,
+                                        name: e.target.value
+                                    })
+                                }
                                 placeholder="Enter your name"
                             />
 
                             <input
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                placeholder="Enter your email"
+                                value={profile.email}
+                                readOnly
+                                title="Email cannot be changed here"
                             />
 
                             <input
-                                value={branch}
-                                onChange={(e) => setBranch(e.target.value)}
+                                value={profile.branch}
+                                onChange={(e) =>
+                                    setProfile({
+                                        ...profile,
+                                        branch: e.target.value
+                                    })
+                                }
                                 placeholder="Enter your branch"
                             />
                         </>
                     ) : (
                         <>
-                            <h3>{name}</h3>
-                            <p>{email}</p>
-                            <span>{branch} Student</span>
+                            <h3>{profile.name || 'Student'}</h3>
+                            <p>{profile.email}</p>
+                            <span>
+                                {profile.branch
+                                    ? `${profile.branch} Student`
+                                    : 'Add your branch'}
+                            </span>
                         </>
                     )}
 
                 </div>
 
-                <button onClick={() => setIsEditing(!isEditing)}>
-                    {isEditing ? 'Save Profile' : 'Edit Profile'}
+                <button
+                    onClick={() => {
+                        if (isEditing) {
+                            saveProfile();
+                        } else {
+                            setIsEditing(true);
+                        }
+                    }}
+                    disabled={saving}
+                >
+                    {saving ? 'Saving...' : isEditing ? 'Save Profile' : 'Edit Profile'}
                 </button>
 
             </div>
@@ -141,21 +267,35 @@ function Profile({ loggedInUser }) {
                 <div className="skills-heading">
                     <h3>My Skills</h3>
 
-                    <button onClick={() => setIsEditingSkills(!isEditingSkills)}>
-                        {isEditingSkills ? 'Done' : 'Edit Skills'}
+                    <button
+                        onClick={() => {
+                            if (isEditingSkills) {
+                                saveSkills();
+                            } else {
+                                setIsEditingSkills(true);
+                            }
+                        }}
+                        disabled={saving}
+                    >
+                        {saving ? 'Saving...' : isEditingSkills ? 'Save Changes' : 'Edit Skills'}
                     </button>
                 </div>
 
                 <div className="skills-list">
-                    {skills.map((skill, index) => (
+                    {profile.skills.map((skill, index) => (
                         <span key={index}>
                             {skill}
 
                             {isEditingSkills && (
                                 <button
-                                    onClick={() => setSkills(
-                                        skills.filter((_, i) => i !== index)
-                                    )}
+                                    onClick={() =>
+                                        setProfile(prev => ({
+                                            ...prev,
+                                            skills: prev.skills.filter(
+                                                (_, i) => i !== index
+                                            )
+                                        }))
+                                    }
                                 >
                                     ×
                                 </button>
@@ -178,15 +318,20 @@ function Profile({ loggedInUser }) {
                 <h3>My Interests</h3>
 
                 <div className="skills-list">
-                    {interests.map((interest, index) => (
+                    {profile.interests.map((interest, index) => (
                         <span key={index}>
                             {interest}
 
                             {isEditingSkills && (
                                 <button
-                                    onClick={() => setInterests(
-                                        interests.filter((_, i) => i !== index)
-                                    )}
+                                    onClick={() =>
+                                        setProfile(prev => ({
+                                            ...prev,
+                                            interests: prev.interests.filter(
+                                                (_, i) => i !== index
+                                            )
+                                        }))
+                                    }
                                 >
                                     ×
                                 </button>
