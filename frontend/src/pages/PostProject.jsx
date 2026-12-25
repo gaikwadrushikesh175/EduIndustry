@@ -1,6 +1,5 @@
-
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import Sidebar from "../Components/Sidebar";
 
 const initialProject = {
   title: "",
@@ -52,7 +51,6 @@ function PostProject() {
       deadline: project.deadline
     };
 
-    // Validate required fields
     if (
       !cleanedProject.title ||
       !cleanedProject.description ||
@@ -67,7 +65,6 @@ function PostProject() {
       return;
     }
 
-    // Validate student count
     const studentCount = Number(cleanedProject.students);
 
     if (
@@ -80,7 +77,6 @@ function PostProject() {
       return;
     }
 
-    // Validate deadline
     if (cleanedProject.deadline < getTodayDate()) {
       setError("Application deadline cannot be in the past.");
       setMessage("");
@@ -103,7 +99,6 @@ function PostProject() {
       let newProject;
 
       if (token) {
-        // Save project through backend
         const response = await fetch(
           "http://localhost:5000/api/projects",
           {
@@ -130,7 +125,6 @@ function PostProject() {
           );
         }
       } else {
-        // Prototype mode: save project in localStorage
         const savedProjects = localStorage.getItem("projects");
 
         const existingProjects = savedProjects
@@ -162,7 +156,6 @@ function PostProject() {
         existingProjects.push(newProject);
       }
 
-      // Keep local project data updated in both modes
       const savedProjects = localStorage.getItem("projects");
       const existingProjects = savedProjects
         ? JSON.parse(savedProjects)
@@ -206,38 +199,11 @@ function PostProject() {
     }
   }
 
-  function handleLogout() {
-    localStorage.removeItem("token");
-    localStorage.removeItem("loggedInUser");
-  }
-
   return (
     <div className="dashboard post-project-page">
+      <Sidebar />
 
-      {/* Sidebar */}
-      <aside className="sidebar">
-        <h2>Company Portal</h2>
-
-        <nav>
-          <Link to="/company-dashboard">Dashboard</Link>
-          <Link to="/company-profile">Company Profile</Link>
-
-          <Link to="/post-project" className="active-link">
-            Post Project
-          </Link>
-
-          <Link to="/manage-projects">My Projects</Link>
-          <Link to="/applications">Applications</Link>
-        </nav>
-
-        <Link to="/" className="logout" onClick={handleLogout}>
-          Logout
-        </Link>
-      </aside>
-
-      {/* Main Content */}
       <main className="dashboard-content post-project-content">
-
         <header className="dashboard-header post-project-header">
           <div>
             <span className="post-project-eyebrow">
@@ -253,9 +219,7 @@ function PostProject() {
           </div>
         </header>
 
-        {/* Project Form */}
         <section className="profile-container post-project-container">
-
           <div className="post-project-form-heading">
             <div className="post-project-heading-icon">
               <span>＋</span>
@@ -274,8 +238,6 @@ function PostProject() {
             onSubmit={handleSubmit}
             className="post-project-form"
           >
-
-            {/* Project Title */}
             <div className="post-project-field">
               <label htmlFor="project-title">
                 Project Title <span>*</span>
@@ -292,7 +254,6 @@ function PostProject() {
               />
             </div>
 
-            {/* Project Type */}
             <div className="post-project-field">
               <label htmlFor="project-type">
                 Project Type <span>*</span>
@@ -313,7 +274,6 @@ function PostProject() {
               </select>
             </div>
 
-            {/* Description */}
             <div className="post-project-field post-project-full-width">
               <label htmlFor="project-description">
                 Project Description <span>*</span>
@@ -334,7 +294,6 @@ function PostProject() {
               </small>
             </div>
 
-            {/* Skills */}
             <div className="post-project-field post-project-full-width">
               <label htmlFor="project-skills">
                 Required Skills <span>*</span>
@@ -356,7 +315,6 @@ function PostProject() {
               </small>
             </div>
 
-            {/* Duration */}
             <div className="post-project-field">
               <label htmlFor="project-duration">
                 Project Duration <span>*</span>
@@ -378,7 +336,6 @@ function PostProject() {
               </select>
             </div>
 
-            {/* Students */}
             <div className="post-project-field">
               <label htmlFor="project-students">
                 Students Required <span>*</span>
@@ -398,7 +355,6 @@ function PostProject() {
               />
             </div>
 
-            {/* Deadline */}
             <div className="post-project-field">
               <label htmlFor="project-deadline">
                 Application Deadline <span>*</span>
@@ -415,11 +371,8 @@ function PostProject() {
               />
             </div>
 
-            {/* Submission */}
             <div className="post-project-submit-area">
-
               <div className="post-project-feedback">
-
                 {message && (
                   <p className="post-project-success" role="status">
                     ✓ {message}
@@ -431,7 +384,6 @@ function PostProject() {
                     {error}
                   </p>
                 )}
-
               </div>
 
               <button
@@ -442,13 +394,9 @@ function PostProject() {
                 {loading ? "Posting..." : "Post Project"}
                 {!loading && <span>→</span>}
               </button>
-
             </div>
-
           </form>
-
         </section>
-
       </main>
     </div>
   );

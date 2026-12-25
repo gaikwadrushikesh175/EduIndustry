@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useState, useEffect, useMemo } from "react";
 import API from "../services/api";
+import Sidebar from "../Components/Sidebar";
 
 function getStudentSkills(skills) {
   if (!Array.isArray(skills)) {
@@ -98,17 +99,7 @@ function RecommendedStudents() {
 
   return (
     <div className="dashboard">
-      <aside className="sidebar">
-        <h2>Company Portal</h2>
-        <nav>
-          <Link to="/company-dashboard">Dashboard</Link>
-          <Link to="/company-profile">Company Profile</Link>
-          <Link to="/post-project">Post Project</Link>
-          <Link to="/manage-projects">My Projects</Link>
-          <Link to="/applications">Applications</Link>
-        </nav>
-        <Link to="/" className="logout">Logout</Link>
-      </aside>
+      <Sidebar />
 
       <main className="dashboard-content">
         <div className="recommendation-page-header">
@@ -122,33 +113,42 @@ function RecommendedStudents() {
           </Link>
         </div>
 
-        <section className="recommendation-project-info">
-          <div>
-            <span className="recommendation-label">CURRENT PROJECT</span>
-            <h2>{project ? project.title : "Project Not Found"}</h2>
-            <p>
-              {project
-                ? project.description
-                : "The selected project could not be found in your saved projects."}
-            </p>
+      <section className="recommendation-project-info current-project-card">
+          <div className="current-project-top">
+            <div>
+              <span className="recommendation-label">CURRENT PROJECT</span>
+              <h2>{project ? project.title : "Project Not Found"}</h2>
+              {project?.projectType && (
+                <span className="current-project-type">{project.projectType}</span>
+              )}
+            </div>
+
+            {project && (
+              <span className="recommendation-project-status">
+                {project.status || "Active"}
+              </span>
+            )}
           </div>
 
+          <p className="current-project-description">
+            {project
+              ? project.description
+              : "The selected project could not be found in your saved projects."}
+          </p>
+
           {project && (
-            <>
-              <span className="recommendation-project-status">{project.status || "Active"}</span>
-              <div className="recommendation-project-skills">
-                <strong>Required Skills:</strong>
-                <div className="recommendation-skill-list">
-                  {String(project.skills || "")
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                    .map((skill, idx) => (
-                      <span key={`${skill}-${idx}`}>{skill}</span>
-                    ))}
-                </div>
+            <div className="recommendation-project-skills">
+              <strong>Required Skills:</strong>
+              <div className="recommendation-skill-list">
+                {String(project.skills || "")
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                  .map((skill, idx) => (
+                    <span key={`${skill}-${idx}`}>{skill}</span>
+                  ))}
               </div>
-            </>
+            </div>
           )}
         </section>
 

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import API from "../services/api";
+import Sidebar from "../Components/Sidebar";
 
 function TeamScoreBar({ label, score }) {
   const value = Math.min(100, Math.max(0, Number(score) || 0));
@@ -215,17 +216,7 @@ function Applications() {
 
   return (
     <div className="dashboard applications-page">
-      <aside className="sidebar">
-        <h2>Company Portal</h2>
-        <nav>
-          <Link to="/company-dashboard">Dashboard</Link>
-          <Link to="/company-profile">Company Profile</Link>
-          <Link to="/post-project">Post Project</Link>
-          <Link to="/manage-projects">My Projects</Link>
-          <Link to="/applications" className="active-link">Applications</Link>
-        </nav>
-        <Link to="/" className="logout">Logout</Link>
-      </aside>
+      <Sidebar />
 
       <main className="dashboard-content applications-content">
         <header className="dashboard-header applications-header">

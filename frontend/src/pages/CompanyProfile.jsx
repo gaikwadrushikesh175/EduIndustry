@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
 import API from "../services/api";
+import Sidebar from "../Components/Sidebar";
 
 const defaultProfile = {
   companyName: "Tech Solutions Pvt Ltd",
@@ -149,17 +149,7 @@ function CompanyProfile() {
 
   return (
     <div className="dashboard company-profile-page">
-      <aside className="sidebar">
-        <h2>Company Portal</h2>
-        <nav>
-          <Link to="/company-dashboard">Dashboard</Link>
-          <Link to="/company-profile" className="active-link">Company Profile</Link>
-          <Link to="/post-project">Post Project</Link>
-          <Link to="/manage-projects">My Projects</Link>
-          <Link to="/applications">Applications</Link>
-        </nav>
-        <Link to="/" className="logout">Logout</Link>
-      </aside>
+      <Sidebar />
 
       <main className="dashboard-content company-profile-content">
         <header className="dashboard-header company-profile-header">

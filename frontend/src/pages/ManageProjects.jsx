@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import API from "../services/api";
+import Sidebar from "../Components/Sidebar";
 
 const emptyProject = {
   title: "",
@@ -206,27 +207,12 @@ function ManageProjects() {
     setMessage("");
   }
 
-  function handleLogout() {
-    localStorage.removeItem("token");
-    localStorage.removeItem("loggedInUser");
-  }
-
   const activeProjects = projects.filter((p) => (p.status || "Active") === "Active").length;
   const totalOpportunities = projects.reduce((sum, p) => sum + (Number(p.students) || 0), 0);
 
   return (
     <div className="dashboard manage-projects-page">
-      <aside className="sidebar">
-        <h2>Company Portal</h2>
-        <nav>
-          <Link to="/company-dashboard">Dashboard</Link>
-          <Link to="/company-profile">Company Profile</Link>
-          <Link to="/post-project">Post Project</Link>
-          <Link to="/manage-projects" className="active-link">My Projects</Link>
-          <Link to="/applications">Applications</Link>
-        </nav>
-        <Link to="/" className="logout" onClick={handleLogout}>Logout</Link>
-      </aside>
+      <Sidebar />
 
       <main className="dashboard-content manage-projects-content">
         <header className="dashboard-header manage-projects-header">

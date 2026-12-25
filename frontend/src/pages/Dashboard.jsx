@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import API from "../services/api";
+import Sidebar from "../Components/Sidebar";
 
 const initialApplications = [
   {
@@ -155,28 +156,13 @@ function Dashboard() {
   const recentProjects = filteredProjects.slice(0, 3);
   const recentApplications = filteredApplications.slice(0, 3);
 
-  function handleLogout() {
-    localStorage.removeItem("token");
-    localStorage.removeItem("loggedInUser");
-  }
-
   if (loading) {
     return <p style={{ padding: "30px" }}>Loading dashboard...</p>;
   }
 
   return (
     <div className="dashboard company-dashboard-page">
-      <aside className="sidebar">
-        <h2>Company Portal</h2>
-        <nav>
-          <Link to="/company-dashboard" className="active-link">Dashboard</Link>
-          <Link to="/company-profile">Company Profile</Link>
-          <Link to="/post-project">Post Project</Link>
-          <Link to="/manage-projects">My Projects</Link>
-          <Link to="/applications">Applications</Link>
-        </nav>
-        <Link to="/" className="logout" onClick={handleLogout}>Logout</Link>
-      </aside>
+      <Sidebar />
 
       <main className="dashboard-content company-dashboard-content">
         <header className="dashboard-header company-welcome-header">

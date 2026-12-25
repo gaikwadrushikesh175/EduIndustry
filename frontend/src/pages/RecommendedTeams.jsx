@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
 import API from "../services/api";
+import Sidebar from "../Components/Sidebar";
 
 const skillAliases = {
   js: "javascript",
@@ -173,38 +174,56 @@ function RecommendedTeams() {
     return weaknesses;
   }
 
+  const requiredSkillList = String(project?.skills || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   return (
     <div className="dashboard">
-      <aside className="sidebar">
-        <h2>Company Portal</h2>
-        <nav>
-          <Link to="/company-dashboard">Dashboard</Link>
-          <Link to="/company-profile">Company Profile</Link>
-          <Link to="/post-project">Post Project</Link>
-          <Link to="/manage-projects">My Projects</Link>
-          <Link to="/applications">Applications</Link>
-        </nav>
-        <Link to="/" className="logout">Logout</Link>
-      </aside>
+      <Sidebar />
 
       <main className="dashboard-content">
-        <div className="dashboard-header">
+        <div className="recommendation-page-header">
           <div>
+            <Link to="/company-dashboard" className="back-link">
+              ← Back to Dashboard
+            </Link>
             <h1>Recommended Teams</h1>
             <p>AI-generated teams based on your project requirements.</p>
           </div>
-          <Link to={`/recommended-students/${resolvedProjectId}`} className="profile-link">
+          <Link to={`/recommended-students/${resolvedProjectId}`} className="team-page-button">
             View Individual Students
           </Link>
         </div>
 
         {project && (
-          <section className="recommendation-project-info">
-            <span className="recommendation-label">CURRENT PROJECT</span>
-            <h2>{project.title}</h2>
-            <p>{project.description}</p>
-            <strong>Required Skills: </strong>
-            {project.skills}
+          <section className="recommendation-project-info current-project-card">
+            <div className="current-project-top">
+              <div>
+                <span className="recommendation-label">CURRENT PROJECT</span>
+                <h2>{project.title}</h2>
+                {project.projectType && (
+                  <span className="current-project-type">{project.projectType}</span>
+                )}
+              </div>
+              <span className="recommendation-project-status">
+                {project.status || "Active"}
+              </span>
+            </div>
+
+            {project.description && (
+              <p className="current-project-description">{project.description}</p>
+            )}
+
+            <div className="recommendation-project-skills">
+              <strong>Required Skills:</strong>
+              <div className="recommendation-skill-list">
+                {requiredSkillList.map((skill, idx) => (
+                  <span key={`${skill}-${idx}`}>{skill}</span>
+                ))}
+              </div>
+            </div>
           </section>
         )}
 
