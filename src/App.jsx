@@ -227,13 +227,6 @@ async function handleApply(project) {
                 <h1>Welcome back, {loggedInUser?.fullName || 'Student'}! 👋</h1>
                 <p>Here's what's happening with your projects today.</p>
               </div>
-
-              <div className="student-info">
-                <div className="student-avatar">
-                  {loggedInUser?.fullName?.charAt(0).toUpperCase() || 'S'}
-                </div>
-                <span>{loggedInUser?.fullName || 'Student'}</span>
-              </div>
             </header>
             <Profile loggedInUser={loggedInUser} />
             <section className="stats-container">

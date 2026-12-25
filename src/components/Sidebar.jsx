@@ -1,71 +1,54 @@
+
 import { useState } from 'react';
 
 function Sidebar({ onLogout }) {
     const [activePage, setActivePage] = useState('dashboard');
 
+    const menuItems = [
+        { id: 'dashboard', label: 'Dashboard', icon: '▦', link: '#dashboard' },
+        { id: 'profile', label: 'My Profile', icon: '👤', link: '#profile' },
+        { id: 'explore', label: 'Explore Projects', icon: '⌕', link: '#explore' },
+        { id: 'recommended', label: 'Recommended Projects', icon: '✧', link: '#recommended' },
+        { id: 'applications', label: 'My Applications', icon: '▤', link: '#applications' }
+    ];
+
     return (
         <aside className="sidebar">
 
             <div className="sidebar-logo">
-                <h2>EduIndustry</h2>
-                <p>Student Portal</p>
+                <div className="sidebar-brand">
+                    <span className="sidebar-brand-icon">E</span>
+                    <h2>EduIndustry</h2>
+                </div>
+                <p>STUDENT PORTAL</p>
+            </div>
+
+            <div className="sidebar-section-label">
+                MAIN MENU
             </div>
 
             <nav className="sidebar-menu">
-
-                <a
-                    href="#dashboard"
-                    className={`menu-item ${activePage === 'dashboard' ? 'active' : ''}`}
-                    onClick={() => setActivePage('dashboard')}
-                >
-                    Dashboard
-                </a>
-
-                <a
-                    href="#profile"
-                    className={`menu-item ${activePage === 'profile' ? 'active' : ''}`}
-                    onClick={() => setActivePage('profile')}
-                >
-                    My Profile
-                </a>
-
-                <a
-                    href="#explore"
-                    className={`menu-item ${activePage === 'explore' ? 'active' : ''}`}
-                    onClick={() => setActivePage('explore')}
-                >
-                    Explore Projects
-                </a>
-
-                <a
-                    href="#recommended"
-                    className={`menu-item ${activePage === 'recommended' ? 'active' : ''}`}
-                    onClick={() => setActivePage('recommended')}
-                >
-                    Recommended Projects
-                </a>
-
-                <a
-                    href="#applications"
-                    className={`menu-item ${activePage === 'applications' ? 'active' : ''}`}
-                    onClick={() => setActivePage('applications')}
-                >
-                    My Applications
-                </a>
-
+                {menuItems.map((item) => (
+                    <a
+                        key={item.id}
+                        href={item.link}
+                        className={`menu-item ${activePage === item.id ? 'active' : ''}`}
+                        onClick={() => setActivePage(item.id)}
+                    >
+                        <span className="menu-icon">{item.icon}</span>
+                        <span>{item.label}</span>
+                    </a>
+                ))}
             </nav>
 
             <div className="sidebar-footer">
-                <a
-                    href="#"
-                    className="menu-item"
-                    onClick={(e) => {
-                        e.preventDefault();
-                        onLogout();
-                    }}
+                <button
+                    className="sidebar-logout"
+                    onClick={onLogout}
                 >
+                    <span className="menu-icon">↪</span>
                     Logout
-                </a>
+                </button>
             </div>
 
         </aside>

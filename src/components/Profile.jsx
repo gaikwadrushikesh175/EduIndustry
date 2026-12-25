@@ -265,7 +265,10 @@ function Profile({ loggedInUser }) {
             <div className="skills-section">
 
                 <div className="skills-heading">
-                    <h3>My Skills</h3>
+                    <div>
+                        <h3>Skills & Interests</h3>
+                        <p>Showcase your abilities and areas of interest.</p>
+                    </div>
 
                     <button
                         onClick={() => {
@@ -281,78 +284,92 @@ function Profile({ loggedInUser }) {
                     </button>
                 </div>
 
-                <div className="skills-list">
-                    {profile.skills.map((skill, index) => (
-                        <span key={index}>
-                            {skill}
+                <div className="skills-content-grid">
 
-                            {isEditingSkills && (
-                                <button
-                                    onClick={() =>
-                                        setProfile(prev => ({
-                                            ...prev,
-                                            skills: prev.skills.filter(
-                                                (_, i) => i !== index
-                                            )
-                                        }))
-                                    }
-                                >
-                                    ×
-                                </button>
+                    <div className="skill-group">
+                        <h4>Technical Skills</h4>
+
+                        <div className="skills-list">
+                            {profile.skills.map((skill, index) => (
+                                <span key={index}>
+                                    {skill}
+                                    {isEditingSkills && (
+                                        <button
+                                            onClick={() =>
+                                                setProfile(prev => ({
+                                                    ...prev,
+                                                    skills: prev.skills.filter((_, i) => i !== index)
+                                                }))
+                                            }
+                                        >
+                                            ×
+                                        </button>
+                                    )}
+                                </span>
+                            ))}
+
+                            {profile.skills.length === 0 && (
+                                <p className="empty-skill-message">
+                                    No skills added yet. Add your technical skills.
+                                </p>
                             )}
-                        </span>
-                    ))}
-                </div>
+                        </div>
 
-                {isEditingSkills && (
-                    <div className="add-item">
-                        <input
-                            value={newSkill}
-                            onChange={(e) => setNewSkill(e.target.value)}
-                            placeholder="Enter a new skill"
-                        />
-                        <button onClick={addSkill}>Add Skill</button>
+                        {isEditingSkills && (
+                            <div className="add-item">
+                                <input
+                                    value={newSkill}
+                                    onChange={(e) => setNewSkill(e.target.value)}
+                                    placeholder="Enter a new skill"
+                                />
+                                <button onClick={addSkill}>Add Skill</button>
+                            </div>
+                        )}
                     </div>
-                )}
 
-                <h3>My Interests</h3>
+                    <div className="skill-group">
+                        <h4>Areas of Interest</h4>
 
-                <div className="skills-list">
-                    {profile.interests.map((interest, index) => (
-                        <span key={index}>
-                            {interest}
+                        <div className="skills-list">
+                            {profile.interests.map((interest, index) => (
+                                <span key={index}>
+                                    {interest}
+                                    {isEditingSkills && (
+                                        <button
+                                            onClick={() =>
+                                                setProfile(prev => ({
+                                                    ...prev,
+                                                    interests: prev.interests.filter((_, i) => i !== index)
+                                                }))
+                                            }
+                                        >
+                                            ×
+                                        </button>
+                                    )}
+                                </span>
+                            ))}
 
-                            {isEditingSkills && (
-                                <button
-                                    onClick={() =>
-                                        setProfile(prev => ({
-                                            ...prev,
-                                            interests: prev.interests.filter(
-                                                (_, i) => i !== index
-                                            )
-                                        }))
-                                    }
-                                >
-                                    ×
-                                </button>
+                            {profile.interests.length === 0 && (
+                                <p className="empty-skill-message">
+                                    No interests added yet. Tell us what you enjoy.
+                                </p>
                             )}
-                        </span>
-                    ))}
-                </div>
+                        </div>
 
-                {isEditingSkills && (
-                    <div className="add-item">
-                        <input
-                            value={newInterest}
-                            onChange={(e) => setNewInterest(e.target.value)}
-                            placeholder="Enter a new interest"
-                        />
-                        <button onClick={addInterest}>Add Interest</button>
+                        {isEditingSkills && (
+                            <div className="add-item">
+                                <input
+                                    value={newInterest}
+                                    onChange={(e) => setNewInterest(e.target.value)}
+                                    placeholder="Enter a new interest"
+                                />
+                                <button onClick={addInterest}>Add Interest</button>
+                            </div>
+                        )}
                     </div>
-                )}
 
+                </div>
             </div>
-
         </section>
     );
 }

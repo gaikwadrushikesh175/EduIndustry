@@ -60,49 +60,81 @@ function Login({ onNavigate }) {
         }
     }
 
-    return (
-        <div className="register-container">
-            <div className="register-card">
+return (
+    <div className="register-container auth-layout">
 
-                <h1>Welcome Back!</h1>
-                <p>Login to access your student dashboard.</p>
+        <div className="auth-branding">
+            <div className="auth-logo">
+                <span className="auth-logo-icon">E</span>
+                <span>EduIndustry</span>
+            </div>
 
-                <form onSubmit={handleLogin}>
-                    <div className="form-group">
-                        <label>Email Address</label>
-                        <input
-                            type="email"
-                            placeholder="Enter your email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                        />
-                    </div>
+            <div className="auth-branding-content">
+                <span className="auth-tagline">STUDENT PROJECT PLATFORM</span>
 
-                    <div className="form-group">
-                        <label>Password</label>
-                        <input
-                            type="password"
-                            placeholder="Enter your password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                        />
-                    </div>
+                <h1>
+                    Turn Your Skills Into
+                    <span> Real Experience.</span>
+                </h1>
 
-                    <button type="submit" disabled={loading}>
-                        {loading ? 'Logging in...' : 'Login'}
-                    </button>
-                </form>
-
-                <p
-                    className="login-link"
-                    onClick={() => onNavigate('register')}
-                >
-                    Don't have an account? Register
+                <p>
+                    Discover industry projects, collaborate with professionals,
+                    and build your career while you learn.
                 </p>
 
+                <div className="auth-features">
+                    <div>✓ Explore real-world projects</div>
+                    <div>✓ Build practical experience</div>
+                    <div>✓ Track your career progress</div>
+                </div>
             </div>
+
+            <p className="auth-footer">
+                Learn. Build. Grow. Your career starts here.
+            </p>
         </div>
-    );
+
+        <div className="register-card">
+            <h1>Welcome Back!</h1>
+            <p>Login to access your student dashboard.</p>
+
+            <form onSubmit={handleLogin}>
+                <div className="form-group">
+                    <label>Email Address</label>
+                    <input
+                        type="email"
+                        placeholder="Enter your email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                    />
+                </div>
+
+                <div className="form-group">
+                    <label>Password</label>
+                    <input
+                        type="password"
+                        placeholder="Enter your password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                </div>
+
+                <button type="submit" disabled={loading}>
+                    {loading ? 'Logging in...' : 'Login'}
+                </button>
+            </form>
+
+            <p
+                className="login-link"
+                onClick={() => onNavigate('register')}
+            >
+                Don't have an account? Register
+            </p>
+        </div>
+
+    </div>
+);
+
 }
 
 export default Login;
