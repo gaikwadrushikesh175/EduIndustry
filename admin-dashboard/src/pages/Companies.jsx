@@ -9,12 +9,12 @@ function Companies() {
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const [selectedCompany, setSelectedCompany] = useState(null);
   const [modalMode, setModalMode] = useState("");
   const [formData, setFormData] = useState({});
 
-  // Fetch companies from the unified backend
   const fetchCompanies = async () => {
     try {
       setLoading(true);
@@ -29,11 +29,11 @@ function Companies() {
 
       const formattedCompanies = data.map((company) => ({
         ...company,
-        id: company._id,
-        name: company.companyName || "",
-        email: company.user?.email || company.email || "",
+        id: company._id || company.id,
+        name: company.companyName || company.name || "",
+        email: company.email || "",
         industry: company.industry || "",
-        projects: company.projectCount ?? company.projects ?? 0,
+        projects: company.projects ?? 0,
         status: company.status || "Active"
       }));
 
@@ -50,7 +50,6 @@ function Companies() {
     fetchCompanies();
   }, []);
 
-  // Search and filter
   const filteredCompanies = companies.filter((company) => {
     const matchesSearch =
       company.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -63,20 +62,17 @@ function Companies() {
     return matchesSearch && matchesStatus;
   });
 
-  // View company
   const handleView = (company) => {
     setSelectedCompany(company);
     setModalMode("view");
   };
 
-  // Edit company
   const handleEdit = (company) => {
     setSelectedCompany(company);
     setFormData({ ...company });
     setModalMode("edit");
   };
 
-  // Update form fields
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -86,38 +82,76 @@ function Companies() {
     }));
   };
 
-  // Local-only edit for now
-  const handleSave = (e) => {
+  // Save company changes to MongoDB
+  const handleSave = async (e) => {
     e.preventDefault();
 
-    setCompanies((previous) =>
-      previous.map((company) =>
-        company.id === selectedCompany.id
-          ? { ...formData, projects: Number(formData.projects) }
-          : company
-      )
-    );
+    try {
+      setSaving(true);
 
-    closeModal();
-    alert("Company updated in this session only.");
-  };
-
-  // Local-only delete for now
-  const handleDelete = (company) => {
-    const confirmDelete = window.confirm(
-      `Are you sure you want to remove ${company.name} from this view?`
-    );
-
-    if (confirmDelete) {
-      setCompanies((previous) =>
-        previous.filter((item) => item.id !== company.id)
+      const response = await apiFetch(
+        `/api/companies/${selectedCompany.id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            name: formData.name,
+            email: formData.email,
+            industry: formData.industry,
+            status: formData.status
+          })
+        }
       );
 
-      alert("Company removed from this view only.");
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to update company.");
+      }
+
+      alert("Company updated successfully!");
+      closeModal();
+      await fetchCompanies();
+    } catch (err) {
+      console.error("Update Company Error:", err);
+      alert(err.message || "Unable to update company.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  // Close modal
+  // Permanently delete company
+  const handleDelete = async (company) => {
+    const confirmDelete = window.confirm(
+      `Are you sure you want to permanently delete "${company.name}"? This will also delete its projects, applications and progress records.`
+    );
+
+    if (!confirmDelete) return;
+
+    try {
+      const response = await apiFetch(
+        `/api/companies/${company.id}`,
+        {
+          method: "DELETE"
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to delete company.");
+      }
+
+      alert("Company deleted successfully!");
+      await fetchCompanies();
+    } catch (err) {
+      console.error("Delete Company Error:", err);
+      alert(err.message || "Unable to delete company.");
+    }
+  };
+
   const closeModal = () => {
     setModalMode("");
     setSelectedCompany(null);
@@ -151,7 +185,6 @@ function Companies() {
         <span>Total Companies: {filteredCompanies.length}</span>
       </div>
 
-      {/* Company Statistics */}
       <div className="student-stats">
         <div className="student-stat-box">
           <h3>{companies.length}</h3>
@@ -167,13 +200,12 @@ function Companies() {
 
         <div className="student-stat-box">
           <h3>
-            {companies.filter((c) => c.status === "Pending").length}
+            {companies.filter((c) => c.status === "Blocked").length}
           </h3>
-          <p>Pending Companies</p>
+          <p>Blocked Companies</p>
         </div>
       </div>
 
-      {/* Search and Filter */}
       <div className="student-controls">
         <input
           type="text"
@@ -190,11 +222,10 @@ function Companies() {
         >
           <option value="All">All Companies</option>
           <option value="Active">Active</option>
-          <option value="Pending">Pending</option>
+          <option value="Blocked">Blocked</option>
         </select>
       </div>
 
-      {/* Companies Table */}
       <div className="table-container">
         <table>
           <thead>
@@ -266,7 +297,6 @@ function Companies() {
         </table>
       </div>
 
-      {/* View and Edit Modal */}
       {modalMode && selectedCompany && (
         <div className="project-modal-overlay">
           <div className="project-modal">
@@ -287,25 +317,11 @@ function Companies() {
 
             {modalMode === "view" ? (
               <div className="project-details">
-                <p>
-                  <strong>Company Name:</strong> {selectedCompany.name}
-                </p>
-
-                <p>
-                  <strong>Email:</strong> {selectedCompany.email}
-                </p>
-
-                <p>
-                  <strong>Industry:</strong> {selectedCompany.industry}
-                </p>
-
-                <p>
-                  <strong>Projects Posted:</strong> {selectedCompany.projects}
-                </p>
-
-                <p>
-                  <strong>Status:</strong> {selectedCompany.status}
-                </p>
+                <p><strong>Company Name:</strong> {selectedCompany.name}</p>
+                <p><strong>Email:</strong> {selectedCompany.email}</p>
+                <p><strong>Industry:</strong> {selectedCompany.industry}</p>
+                <p><strong>Projects Posted:</strong> {selectedCompany.projects}</p>
+                <p><strong>Status:</strong> {selectedCompany.status}</p>
 
                 <button
                   className="edit-btn"
@@ -341,35 +357,37 @@ function Companies() {
                   required
                 />
 
-                <label>Projects Posted</label>
+                <label>Projects Posted (automatically calculated)</label>
                 <input
                   type="number"
-                  name="projects"
-                  min="0"
-                  value={formData.projects ?? ""}
-                  onChange={handleChange}
-                  required
+                  value={formData.projects ?? 0}
+                  readOnly
                 />
 
-                <label>Status</label>
+                <label>Account Status</label>
                 <select
                   name="status"
                   value={formData.status || "Active"}
                   onChange={handleChange}
                 >
-                  <option>Active</option>
-                  <option>Pending</option>
+                  <option value="Active">Active</option>
+                  <option value="Blocked">Blocked</option>
                 </select>
 
                 <div className="project-modal-actions">
-                  <button type="submit" className="save-btn">
-                    Save Changes
+                  <button
+                    type="submit"
+                    className="save-btn"
+                    disabled={saving}
+                  >
+                    {saving ? "Saving..." : "Save Changes"}
                   </button>
 
                   <button
                     type="button"
                     className="cancel-btn"
                     onClick={closeModal}
+                    disabled={saving}
                   >
                     Cancel
                   </button>

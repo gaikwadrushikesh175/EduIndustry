@@ -8,61 +8,62 @@ function Students() {
 
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [modalMode, setModalMode] = useState("");
   const [formData, setFormData] = useState({});
 
-  // Fetch students using the admin authentication token
-  useEffect(() => {
-    const fetchStudents = async () => {
-      try {
-        setLoading(true);
-        setError("");
+  // Format student data received from backend
+  const formatStudent = (student) => ({
+    ...student,
+    id: student._id,
+    name: student.name || "",
+    email: student.email || "",
+    skills: Array.isArray(student.skills)
+      ? student.skills
+          .map((skill) =>
+            typeof skill === "string" ? skill : skill.name
+          )
+          .join(", ")
+      : student.skills || "",
+    interests: Array.isArray(student.interests)
+      ? student.interests
+      : String(student.interests || "")
+          .split(/[,;\n]/)
+          .map((item) => item.trim())
+          .filter(Boolean),
+    status: student.status || "Active"
+  });
 
-        const response = await apiFetch("/api/students");
+  // Fetch students from MongoDB
+  const fetchStudents = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-        const data = await response.json();
+      const response = await apiFetch("/api/students");
+      const data = await response.json();
 
-        if (!response.ok) {
-          throw new Error(data.message || "Failed to fetch students.");
-        }
-
-        const formattedStudents = data.map((student) => ({
-          ...student,
-          id: student._id,
-          name: student.name || "",
-          email: student.email || "",
-          skills: Array.isArray(student.skills)
-            ? student.skills
-                .map((skill) =>
-                  typeof skill === "string"
-                    ? skill
-                    : skill.name
-                )
-                .join(", ")
-            : student.skills || "",
-          interests: Array.isArray(student.interests)
-            ? student.interests
-            : String(student.interests || "")
-                .split(/[,;\n]/)
-                .map((item) => item.trim())
-                .filter(Boolean),
-          status: student.status || "Active"
-        }));
-
-        setStudents(formattedStudents);
-      } catch (err) {
-        setError(err.message || "Unable to load students.");
-      } finally {
-        setLoading(false);
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to fetch students.");
       }
-    };
 
+      setStudents(data.map(formatStudent));
+    } catch (err) {
+      setError(err.message || "Unable to load students.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchStudents();
   }, []);
 
+  // Search and filter students
   const filteredStudents = students.filter((student) => {
     const matchesSearch =
       student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -75,17 +76,27 @@ function Students() {
     return matchesSearch && matchesStatus;
   });
 
+  // View student
   const handleView = (student) => {
     setSelectedStudent(student);
     setModalMode("view");
   };
 
+  // Edit student
   const handleEdit = (student) => {
     setSelectedStudent(student);
-    setFormData({ ...student });
+
+    setFormData({
+      ...student,
+      interests: Array.isArray(student.interests)
+        ? student.interests.join(", ")
+        : student.interests || ""
+    });
+
     setModalMode("edit");
   };
 
+  // Handle form input changes
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -95,37 +106,107 @@ function Students() {
     }));
   };
 
-  // Local-only edit for now; database update will be integrated separately.
-  const handleSave = (e) => {
+  // Save student changes permanently
+  const handleSave = async (e) => {
     e.preventDefault();
 
-    setStudents((previous) =>
-      previous.map((student) =>
-        student.id === selectedStudent.id
-          ? { ...formData }
-          : student
-      )
-    );
+    if (!selectedStudent) return;
 
-    closeModal();
-    alert("Student updated in this session only.");
+    try {
+      setSaving(true);
+      setError("");
+
+      const payload = {
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        skills: formData.skills,
+        interests: formData.interests,
+        status: formData.status
+      };
+
+      const response = await apiFetch(
+        `/api/students/${selectedStudent.id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to update student.");
+      }
+
+      const updatedStudent = formatStudent(data);
+
+      setStudents((previous) =>
+        previous.map((student) =>
+          student.id === updatedStudent.id
+            ? updatedStudent
+            : student
+        )
+      );
+
+      closeModal();
+
+      alert("Student updated successfully in the database!");
+    } catch (err) {
+      alert(err.message || "Unable to update student.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  // Local-only delete for now; database deletion will be integrated separately.
-  const handleDelete = (student) => {
+  // Permanently delete student from MongoDB
+  const handleDelete = async (student) => {
     const confirmDelete = window.confirm(
-      `Are you sure you want to remove ${student.name} from this view?`
+      `Are you sure you want to permanently delete ${student.name}? This will also delete their applications and login account.`
     );
 
-    if (confirmDelete) {
+    if (!confirmDelete) return;
+
+    try {
+      setDeleting(true);
+      setError("");
+
+      const response = await apiFetch(
+        `/api/students/${student.id}`,
+        {
+          method: "DELETE"
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to delete student.");
+      }
+
+      // Update student list immediately
       setStudents((previous) =>
         previous.filter((item) => item.id !== student.id)
       );
 
-      alert("Student removed from this view only.");
+      // Notify main dashboard to refresh its statistics
+      window.dispatchEvent(new Event("students-updated"));
+
+      if (selectedStudent?.id === student.id) {
+        closeModal();
+      }
+
+      alert("Student permanently deleted successfully!");
+    } catch (err) {
+      alert(err.message || "Unable to delete student.");
+    } finally {
+      setDeleting(false);
     }
   };
 
+  // Close modal
   const closeModal = () => {
     setModalMode("");
     setSelectedStudent(null);
@@ -139,6 +220,7 @@ function Students() {
         <span>Total Students: {filteredStudents.length}</span>
       </div>
 
+      {/* Student statistics */}
       <div className="student-stats">
         <div className="student-stat-box">
           <h3>{students.length}</h3>
@@ -154,12 +236,13 @@ function Students() {
 
         <div className="student-stat-box">
           <h3>
-            {students.filter((s) => s.status === "Pending").length}
+            {students.filter((s) => s.status === "Blocked").length}
           </h3>
-          <p>Pending Students</p>
+          <p>Blocked Students</p>
         </div>
       </div>
 
+      {/* Search and filters */}
       <div className="student-controls">
         <input
           type="text"
@@ -176,10 +259,11 @@ function Students() {
         >
           <option value="All">All Students</option>
           <option value="Active">Active</option>
-          <option value="Pending">Pending</option>
+          <option value="Blocked">Blocked</option>
         </select>
       </div>
 
+      {/* Students table */}
       <div className="table-container">
         {loading ? (
           <p>Loading students...</p>
@@ -204,6 +288,7 @@ function Students() {
                     <td>{student.name}</td>
                     <td>{student.email || "Not provided"}</td>
                     <td>{student.skills || "No skills added"}</td>
+
                     <td>
                       <span
                         className={`status ${
@@ -215,11 +300,13 @@ function Students() {
                         {student.status}
                       </span>
                     </td>
+
                     <td>
                       <div className="project-actions">
                         <button
                           className="view-btn"
                           onClick={() => handleView(student)}
+                          disabled={deleting}
                         >
                           View
                         </button>
@@ -227,6 +314,7 @@ function Students() {
                         <button
                           className="edit-btn"
                           onClick={() => handleEdit(student)}
+                          disabled={deleting}
                         >
                           Edit
                         </button>
@@ -234,8 +322,9 @@ function Students() {
                         <button
                           className="delete-btn"
                           onClick={() => handleDelete(student)}
+                          disabled={deleting}
                         >
-                          Delete
+                          {deleting ? "Deleting..." : "Delete"}
                         </button>
                       </div>
                     </td>
@@ -253,6 +342,7 @@ function Students() {
         )}
       </div>
 
+      {/* Student modal */}
       {modalMode && selectedStudent && (
         <div className="project-modal-overlay">
           <div className="project-modal">
@@ -266,11 +356,13 @@ function Students() {
               <button
                 className="modal-close-btn"
                 onClick={closeModal}
+                disabled={saving}
               >
                 ×
               </button>
             </div>
 
+            {/* View mode */}
             {modalMode === "view" ? (
               <div className="project-details">
                 <p>
@@ -309,7 +401,11 @@ function Students() {
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSave} className="project-edit-form">
+              /* Edit mode */
+              <form
+                onSubmit={handleSave}
+                className="project-edit-form"
+              >
                 <label>Student Name</label>
                 <input
                   name="name"
@@ -324,6 +420,7 @@ function Students() {
                   name="email"
                   value={formData.email || ""}
                   onChange={handleChange}
+                  required
                 />
 
                 <label>Technical Skills</label>
@@ -334,6 +431,13 @@ function Students() {
                   required
                 />
 
+                <label>Interests</label>
+                <input
+                  name="interests"
+                  value={formData.interests || ""}
+                  onChange={handleChange}
+                />
+
                 <label>Status</label>
                 <select
                   name="status"
@@ -341,18 +445,23 @@ function Students() {
                   onChange={handleChange}
                 >
                   <option>Active</option>
-                  <option>Pending</option>
+                  <option>Blocked</option>
                 </select>
 
                 <div className="project-modal-actions">
-                  <button type="submit" className="save-btn">
-                    Save Changes
+                  <button
+                    type="submit"
+                    className="save-btn"
+                    disabled={saving}
+                  >
+                    {saving ? "Saving..." : "Save Changes"}
                   </button>
 
                   <button
                     type="button"
                     className="cancel-btn"
                     onClick={closeModal}
+                    disabled={saving}
                   >
                     Cancel
                   </button>

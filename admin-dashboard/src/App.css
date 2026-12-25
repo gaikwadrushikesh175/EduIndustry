@@ -2236,3 +2236,175 @@ tbody tr:last-child td {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* PROJECT TASK MANAGEMENT */
+
+.progress-page .manage-task-button,
+.progress-page .add-task-button,
+.progress-page .save-progress-button {
+    background: #2864e8;
+    color: #fff;
+    border: none;
+    padding: 9px 15px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.progress-page .manage-task-button:hover,
+.progress-page .add-task-button:hover,
+.progress-page .save-progress-button:hover {
+    background: #1d4ed8;
+}
+
+.progress-page .task-editor {
+    background: #f8fafc;
+    border: 1px solid #dbeafe;
+    border-radius: 10px;
+    padding: 22px;
+    text-align: left;
+}
+
+.progress-page .task-editor h3 {
+    font-size: 18px;
+    margin-bottom: 20px;
+    color: #172554;
+}
+
+.progress-page .leader-field {
+    max-width: 450px;
+    margin-bottom: 24px;
+}
+
+.progress-page .task-editor label {
+    display: block;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    margin: 12px 0 6px;
+}
+
+.progress-page .task-editor input,
+.progress-page .task-editor textarea,
+.progress-page .task-editor select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: #334155;
+    font-size: 13px;
+    outline: none;
+}
+
+.progress-page .task-editor input:focus,
+.progress-page .task-editor textarea:focus,
+.progress-page .task-editor select:focus {
+    border-color: #2864e8;
+    box-shadow: 0 0 0 2px rgba(40, 100, 232, 0.1);
+}
+
+.progress-page .task-editor textarea {
+    min-height: 65px;
+    resize: vertical;
+}
+
+.progress-page .task-editor-heading,
+.progress-page .task-form-top,
+.progress-page .task-editor-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.progress-page .task-editor-heading {
+    margin: 20px 0 12px;
+}
+
+.progress-page .task-editor-heading h4 {
+    font-size: 15px;
+    color: #172554;
+}
+
+.progress-page .task-form-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 14px;
+}
+
+.progress-page .task-form-top strong {
+    color: #172554;
+    font-size: 13px;
+}
+
+.progress-page .delete-task-button {
+    background: #fee2e2;
+    color: #dc2626;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 12px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.progress-page .task-fields-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.progress-page .weight-note,
+.progress-page .no-tasks {
+    font-size: 12px;
+    color: #64748b;
+    margin: 14px 0;
+}
+
+.progress-page .progress-message {
+    font-size: 13px;
+    color: #1d4ed8;
+    margin: 12px 0;
+}
+
+.progress-page .progress-error {
+    color: #dc2626;
+    margin-bottom: 10px;
+}
+
+.progress-page .cancel-progress-button {
+    background: #e2e8f0;
+    color: #334155;
+    border: none;
+    padding: 9px 15px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.progress-page button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.progress-page .not-tracked-status {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+@media (max-width: 600px) {
+    .progress-page .task-fields-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .progress-page .task-editor {
+        padding: 14px;
+    }
+}

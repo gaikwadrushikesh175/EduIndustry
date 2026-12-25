@@ -33,7 +33,6 @@ function AdminLogin({ onLogin }) {
       setError("");
 
       await loginAdmin(email, password);
-
       onLogin();
     } catch (err) {
       setError(err.message || "Unable to login.");
@@ -73,9 +72,7 @@ function AdminLogin({ onLogin }) {
           style={styles.input}
         />
 
-        {error && (
-          <p style={styles.error}>{error}</p>
-        )}
+        {error && <p style={styles.error}>{error}</p>}
 
         <button
           type="submit"
@@ -99,10 +96,8 @@ function App() {
   );
 
   const [activePage, setActivePage] = useState("Dashboard");
-
   const [dashboardData, setDashboardData] = useState(null);
   const [companies, setCompanies] = useState([]);
-
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
@@ -124,7 +119,23 @@ function App() {
     };
   }, []);
 
-  // Fetch dashboard data after admin login
+  // Refresh dashboard when student data changes
+  useEffect(() => {
+    const handleStudentsUpdated = () => {
+      setRetryCount((count) => count + 1);
+    };
+
+    window.addEventListener("students-updated", handleStudentsUpdated);
+
+    return () => {
+      window.removeEventListener(
+        "students-updated",
+        handleStudentsUpdated
+      );
+    };
+  }, []);
+
+  // Fetch dashboard data after admin login or when refreshed
   useEffect(() => {
     if (!isAuthenticated) {
       setLoading(false);
@@ -168,7 +179,6 @@ function App() {
         setCompanies(
           Array.isArray(companyData) ? companyData : []
         );
-
       } catch (error) {
         console.error("Dashboard API Error:", error);
         setApiError(error.message || "Something went wrong.");
@@ -284,10 +294,7 @@ function App() {
             </p>
           </div>
 
-          <button
-            className="account-btn"
-            onClick={handleLogout}
-          >
+          <button className="account-btn" onClick={handleLogout}>
             Logout
           </button>
         </header>
@@ -341,7 +348,6 @@ function App() {
                   </div>
 
                   <h2>{loading ? "..." : stat.value}</h2>
-
                   <p className="stat-note">{stat.note}</p>
                 </div>
               ))}
