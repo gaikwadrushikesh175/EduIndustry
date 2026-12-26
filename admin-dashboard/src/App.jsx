@@ -43,48 +43,82 @@ function AdminLogin({ onLogin }) {
 
   return (
     <div style={styles.loginPage}>
-      <form onSubmit={handleSubmit} style={styles.loginCard}>
-        <h1 style={styles.loginTitle}>EI Admin Portal</h1>
+      <div style={styles.loginDecoration}>
+        <div style={styles.loginGlow}></div>
+        <div style={styles.loginGlowTwo}></div>
+      </div>
 
-        <p style={styles.loginSubtitle}>
-          Sign in to manage the EduIndustry platform.
+      <form onSubmit={handleSubmit} style={styles.loginCard}>
+        <div style={styles.brandIcon}>
+          EI
+        </div>
+
+        <p style={styles.loginEyebrow}>
+          EDUINDUSTRY ADMINISTRATION
         </p>
 
-        <label style={styles.label}>Email Address</label>
+        <h1 style={styles.loginTitle}>
+          Welcome back
+        </h1>
+
+        <p style={styles.loginSubtitle}>
+          Sign in to manage and monitor your EduIndustry platform.
+        </p>
+
+        <div style={styles.loginDivider}></div>
+
+        <label style={styles.label} htmlFor="admin-email">
+          Email Address
+        </label>
 
         <input
+          id="admin-email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Enter admin email"
           required
+          autoComplete="username"
           style={styles.input}
         />
 
-        <label style={styles.label}>Password</label>
+        <label style={styles.label} htmlFor="admin-password">
+          Password
+        </label>
 
         <input
+          id="admin-password"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Enter password"
+          placeholder="Enter your password"
           required
+          autoComplete="current-password"
           style={styles.input}
         />
 
-        {error && <p style={styles.error}>{error}</p>}
+        {error && (
+          <p style={styles.error} role="alert">
+            {error}
+          </p>
+        )}
 
         <button
           type="submit"
           disabled={loading}
-          style={styles.loginButton}
+          style={{
+            ...styles.loginButton,
+            ...(loading ? styles.loginButtonDisabled : {})
+          }}
         >
-          {loading ? "Signing in..." : "Sign In"}
+          {loading ? "Signing in..." : "Sign In to Dashboard"}
+          {!loading && <span style={styles.loginArrow}>→</span>}
         </button>
 
-        <p style={styles.loginFooter}>
+        <div style={styles.loginFooter}>
+          <span style={styles.securityDot}></span>
           Authorized administrators only
-        </p>
+        </div>
       </form>
     </div>
   );
@@ -470,76 +504,186 @@ function App() {
 const styles = {
   loginPage: {
     minHeight: "100vh",
+    width: "100%",
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
-    background: "#f3f6fc",
-    padding: "20px",
-    boxSizing: "border-box"
+    position: "relative",
+    overflow: "hidden",
+    padding: "24px",
+    boxSizing: "border-box",
+    background: "linear-gradient(135deg, #09142f 0%, #142b59 55%, #1e4b91 100%)",
+    fontFamily: '"Inter", "Segoe UI", Arial, sans-serif'
+  },
+
+  loginDecoration: {
+    position: "absolute",
+    inset: 0,
+    overflow: "hidden",
+    pointerEvents: "none"
+  },
+
+  loginGlow: {
+    position: "absolute",
+    width: "420px",
+    height: "420px",
+    borderRadius: "50%",
+    background: "rgba(59, 130, 246, 0.18)",
+    filter: "blur(90px)",
+    top: "-150px",
+    right: "-100px"
+  },
+
+  loginGlowTwo: {
+    position: "absolute",
+    width: "350px",
+    height: "350px",
+    borderRadius: "50%",
+    background: "rgba(96, 165, 250, 0.12)",
+    filter: "blur(90px)",
+    bottom: "-150px",
+    left: "-100px"
   },
 
   loginCard: {
+    position: "relative",
+    zIndex: 1,
     width: "100%",
-    maxWidth: "420px",
+    maxWidth: "440px",
     background: "#ffffff",
-    padding: "40px",
-    borderRadius: "12px",
-    boxShadow: "0 8px 30px rgba(0,0,0,0.08)",
+    padding: "42px 40px 32px",
+    borderRadius: "20px",
+    boxShadow: "0 30px 90px rgba(0, 0, 0, 0.30)",
+    border: "1px solid rgba(255,255,255,0.6)",
     boxSizing: "border-box"
   },
 
-  loginTitle: {
-    color: "#1c2b59",
+  brandIcon: {
+    width: "58px",
+    height: "58px",
+    margin: "0 auto 18px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: "17px",
+    background: "linear-gradient(135deg, #2563eb, #1e40af)",
+    color: "#ffffff",
+    fontSize: "23px",
+    fontWeight: "800",
+    letterSpacing: "-1px",
+    boxShadow: "0 9px 22px rgba(37, 99, 235, 0.28)"
+  },
+
+  loginEyebrow: {
     textAlign: "center",
-    marginBottom: "10px"
+    color: "#2563eb",
+    fontSize: "10px",
+    fontWeight: "800",
+    letterSpacing: "2px",
+    marginBottom: "12px"
+  },
+
+  loginTitle: {
+    color: "#14264b",
+    textAlign: "center",
+    fontSize: "29px",
+    fontWeight: "800",
+    letterSpacing: "-1px",
+    marginBottom: "9px"
   },
 
   loginSubtitle: {
-    color: "#687386",
+    color: "#718096",
     textAlign: "center",
-    marginBottom: "30px"
+    fontSize: "13px",
+    lineHeight: "1.7",
+    marginBottom: "25px"
+  },
+
+  loginDivider: {
+    height: "1px",
+    background: "#edf1f7",
+    marginBottom: "24px"
   },
 
   label: {
     display: "block",
     marginBottom: "8px",
-    fontWeight: "600",
-    color: "#26334d"
+    marginTop: "17px",
+    fontSize: "13px",
+    fontWeight: "700",
+    color: "#263653"
   },
 
   input: {
     width: "100%",
-    padding: "12px",
-    marginBottom: "20px",
-    border: "1px solid #d5dbea",
-    borderRadius: "6px",
-    fontSize: "15px",
-    boxSizing: "border-box"
+    padding: "13px 14px",
+    border: "1px solid #dce4f0",
+    borderRadius: "10px",
+    fontSize: "14px",
+    color: "#1e293b",
+    background: "#f8faff",
+    outline: "none",
+    boxSizing: "border-box",
+    transition: "border-color 0.2s ease, box-shadow 0.2s ease"
   },
 
   loginButton: {
     width: "100%",
-    padding: "13px",
-    background: "#2864e8",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "10px",
+    padding: "14px",
+    marginTop: "25px",
+    background: "linear-gradient(135deg, #2563eb, #1d4ed8)",
     color: "#ffffff",
     border: "none",
-    borderRadius: "6px",
-    fontSize: "16px",
-    fontWeight: "600",
-    cursor: "pointer"
+    borderRadius: "10px",
+    fontSize: "14px",
+    fontWeight: "750",
+    cursor: "pointer",
+    boxShadow: "0 8px 20px rgba(37, 99, 235, 0.24)",
+    transition: "all 0.2s ease"
+  },
+
+  loginButtonDisabled: {
+    opacity: 0.7,
+    cursor: "not-allowed"
+  },
+
+  loginArrow: {
+    fontSize: "19px",
+    lineHeight: 1
   },
 
   error: {
-    color: "#d93025",
-    fontSize: "14px",
-    marginBottom: "15px"
+    color: "#b91c1c",
+    background: "#fef2f2",
+    border: "1px solid #fecaca",
+    borderRadius: "8px",
+    padding: "10px 12px",
+    fontSize: "13px",
+    marginTop: "15px",
+    marginBottom: "0"
   },
 
   loginFooter: {
-    textAlign: "center",
-    color: "#7b8495",
-    fontSize: "13px",
-    marginTop: "22px"
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "8px",
+    color: "#8490a4",
+    fontSize: "11px",
+    marginTop: "25px"
+  },
+
+  securityDot: {
+    width: "7px",
+    height: "7px",
+    display: "inline-block",
+    borderRadius: "50%",
+    background: "#16a34a"
   }
 };
 
