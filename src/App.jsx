@@ -38,49 +38,49 @@ function App() {
   const [applicationFilter, setApplicationFilter] = useState('All');
   const [totalProjects, setTotalProjects] = useState(0);
 
-  
-const [applications, setApplications] = useState([]);
-const [recommendedProjects, setRecommendedProjects] = useState([]);
-const [recommendationsLoading, setRecommendationsLoading] = useState(true);
-useEffect(() => {
+
+  const [applications, setApplications] = useState([]);
+  const [recommendedProjects, setRecommendedProjects] = useState([]);
+  const [recommendationsLoading, setRecommendationsLoading] = useState(true);
+  useEffect(() => {
     async function fetchApplications() {
-        try {
-            const token = localStorage.getItem('token');
-            if (!token) return;
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) return;
 
-            const response = await fetch(
-                'http://localhost:5000/api/applications/mine',
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
-
-            if (!response.ok) {
-                throw new Error('Failed to fetch applications');
+        const response = await fetch(
+          'http://localhost:5000/api/applications/mine',
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
             }
+          }
+        );
 
-            const data = await response.json();
-
-            const formattedApplications = data.map((application) => ({
-                id: application._id,
-                projectId: application.project?._id || application.project,
-                title: application.project?.title || 'Project',
-                description: application.project?.description || '',
-                skills: typeof application.project?.skills === 'string'
-                    ? application.project.skills.split(',').map(s => s.trim())
-                    : [],
-                status: application.status,
-                appliedDate: new Date(application.createdAt).toLocaleDateString(),
-                company: application.project?.company?.companyName || 'Industry Partner'
-            }));
-
-            setApplications(formattedApplications);
-
-        } catch (error) {
-            console.error('Applications loading error:', error);
+        if (!response.ok) {
+          throw new Error('Failed to fetch applications');
         }
+
+        const data = await response.json();
+
+        const formattedApplications = data.map((application) => ({
+          id: application._id,
+          projectId: application.project?._id || application.project,
+          title: application.project?.title || 'Project',
+          description: application.project?.description || '',
+          skills: typeof application.project?.skills === 'string'
+            ? application.project.skills.split(',').map(s => s.trim())
+            : [],
+          status: application.status,
+          appliedDate: new Date(application.createdAt).toLocaleDateString(),
+          company: application.project?.company?.companyName || 'Industry Partner'
+        }));
+
+        setApplications(formattedApplications);
+
+      } catch (error) {
+        console.error('Applications loading error:', error);
+      }
     }
 
     fetchApplications();
@@ -88,34 +88,36 @@ useEffect(() => {
     const interval = setInterval(fetchApplications, 10000);
 
     return () => clearInterval(interval);
-}, []);
-useEffect(() => {
+  }, []);
+  useEffect(() => {
     async function fetchRecommendations() {
-        try {
-            const token = localStorage.getItem('token');
+      try {
+        const token = localStorage.getItem('token');
 
-            if (!token) return;
+        if (!token) return;
 
-            const response = await fetch(
-                'http://localhost:5000/api/recommendations/projects/student',
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
-
-            if (!response.ok) {
-                throw new Error('Failed to fetch recommendations');
+        const response = await fetch(
+          'http://localhost:5000/api/recommendations/projects/student',
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
             }
+          }
+        );
 
-            const data = await response.json();
-            setRecommendedProjects(data);
-        } catch (error) {
-            console.error('Recommendations loading error:', error);
-        } finally {
-            setRecommendationsLoading(false);
+        if (!response.ok) {
+          throw new Error('Failed to fetch recommendations');
         }
+
+        const data = await response.json();
+        setRecommendedProjects(
+          data.filter(project => Number(project.matchPercentage) >= 75)
+        );
+      } catch (error) {
+        console.error('Recommendations loading error:', error);
+      } finally {
+        setRecommendationsLoading(false);
+      }
     }
 
     fetchRecommendations();
@@ -123,7 +125,7 @@ useEffect(() => {
     const interval = setInterval(fetchRecommendations, 10000);
 
     return () => clearInterval(interval);
-}, []);
+  }, []);
 
   const appliedCount = applications.length;
 
@@ -159,52 +161,52 @@ useEffect(() => {
     application => application.status === 'Rejected'
   ).length;
 
-  
-async function handleApply(project) {
+
+  async function handleApply(project) {
     try {
-        const token = localStorage.getItem('token');
+      const token = localStorage.getItem('token');
 
-        const response = await fetch(
-            'http://localhost:5000/api/applications',
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    projectId: project._id || project.id,
-                    coverLetter: ''
-                })
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.message || 'Application failed');
+      const response = await fetch(
+        'http://localhost:5000/api/applications',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            projectId: project._id || project.id,
+            coverLetter: ''
+          })
         }
+      );
 
-        const newApplication = {
-            id: data._id,
-            projectId: data.project,
-            title: project.title,
-            description: project.description,
-            skills: project.skills,
-            status: data.status || 'Pending',
-            appliedDate: new Date(data.createdAt).toLocaleDateString(),
-            company: 'Industry Partner'
-        };
+      const data = await response.json();
 
-        setApplications(prev => [newApplication, ...prev]);
+      if (!response.ok) {
+        throw new Error(data.message || 'Application failed');
+      }
 
-        alert('Application submitted successfully!');
+      const newApplication = {
+        id: data._id,
+        projectId: data.project,
+        title: project.title,
+        description: project.description,
+        skills: project.skills,
+        status: data.status || 'Pending',
+        appliedDate: new Date(data.createdAt).toLocaleDateString(),
+        company: 'Industry Partner'
+      };
+
+      setApplications(prev => [newApplication, ...prev]);
+
+      alert('Application submitted successfully!');
 
     } catch (error) {
-        alert(error.message || 'Something went wrong');
-        console.error('Application error:', error);
+      alert(error.message || 'Something went wrong');
+      console.error('Application error:', error);
     }
-}
+  }
 
   return (
     <>
@@ -266,98 +268,98 @@ async function handleApply(project) {
 
             <section className="projects-section" id="recommended">
 
-    <div className="section-heading">
-        <div>
-            <h2>AI Recommended Projects</h2>
-            <p>Projects matched to your skills and interests.</p>
-        </div>
-
-        <a href="#explore">View All</a>
-    </div>
-
-    <div className="projects-container">
-
-        {recommendationsLoading && <p>Loading recommendations...</p>}
-
-        {!recommendationsLoading && recommendedProjects.length === 0 && (
-            <p>No recommendations available yet. Update your profile skills and interests.</p>
-        )}
-
-        {!recommendationsLoading && recommendedProjects.map(project => (
-            <div className="project-card" key={project._id}>
-
-                <span className="project-category">
-                    {project.category}
-                </span>
-
-                <h3>{project.title}</h3>
-
-                <p>{project.description}</p>
-
-                <p>Company: {project.company}</p>
-
-                <p>AI Match: {project.matchPercentage}%</p>
-
-                <div className="project-skills">
-                    {project.skills.map(skill => (
-                        <span key={skill}>{skill}</span>
-                    ))}
+              <div className="section-heading">
+                <div>
+                  <h2>AI Recommended Projects</h2>
+                  <p>Projects matched to your skills and interests.</p>
                 </div>
 
-                <button onClick={() => setSelectedRecommendedProject(project)}>
-                    View Details
-                </button>
+                <a href="#explore">View All</a>
+              </div>
 
-            </div>
-        ))}
+              <div className="projects-container">
 
-    </div>
+                {recommendationsLoading && <p>Loading recommendations...</p>}
 
-    {selectedRecommendedProject && (
-        <div className="project-details">
+                {!recommendationsLoading && recommendedProjects.length === 0 && (
+                  <p>No recommendations available yet. Update your profile skills and interests.</p>
+                )}
 
-            <h2>{selectedRecommendedProject.title}</h2>
+                {!recommendationsLoading && recommendedProjects.map(project => (
+                  <div className="project-card" key={project._id}>
 
-            <h4>AI Match</h4>
-            <p>{selectedRecommendedProject.matchPercentage}%</p>
+                    <span className="project-category">
+                      {project.category}
+                    </span>
 
-            <h4>Company</h4>
-            <p>{selectedRecommendedProject.company}</p>
+                    <h3>{project.title}</h3>
 
-            <h4>Description</h4>
-            <p>{selectedRecommendedProject.description}</p>
+                    <p>{project.description}</p>
 
-            <h4>Required Skills</h4>
-            <div className="project-skills">
-                {selectedRecommendedProject.skills.map(skill => (
-                    <span key={skill}>{skill}</span>
+                    <p>Company: {project.company}</p>
+
+                    <p>AI Match: {project.matchPercentage}%</p>
+
+                    <div className="project-skills">
+                      {project.skills.map(skill => (
+                        <span key={skill}>{skill}</span>
+                      ))}
+                    </div>
+
+                    <button onClick={() => setSelectedRecommendedProject(project)}>
+                      View Details
+                    </button>
+
+                  </div>
                 ))}
-            </div>
 
-            <h4>AI Explanation</h4>
-            {selectedRecommendedProject.explanation?.map((reason, index) => (
-                <p key={index}>{reason}</p>
-            ))}
+              </div>
 
-            <button
-    onClick={() => handleApply(selectedRecommendedProject)}
-    disabled={applications.some(app =>
-        String(app.projectId) === String(selectedRecommendedProject._id)
-    )}
->
-    {applications.some(app =>
-        String(app.projectId) === String(selectedRecommendedProject._id)
-    ) ? 'Already Applied' : 'Apply for Project'}
-</button>
+              {selectedRecommendedProject && (
+                <div className="project-details">
 
-            <button onClick={() => setSelectedRecommendedProject(null)}>
-                Close Details
-            </button>
+                  <h2>{selectedRecommendedProject.title}</h2>
 
-        </div>
-    )}
+                  <h4>AI Match</h4>
+                  <p>{selectedRecommendedProject.matchPercentage}%</p>
 
-</section>
+                  <h4>Company</h4>
+                  <p>{selectedRecommendedProject.company}</p>
+
+                  <h4>Description</h4>
+                  <p>{selectedRecommendedProject.description}</p>
+
+                  <h4>Required Skills</h4>
+                  <div className="project-skills">
+                    {selectedRecommendedProject.skills.map(skill => (
+                      <span key={skill}>{skill}</span>
+                    ))}
+                  </div>
+
+                  <h4>AI Explanation</h4>
+                  {selectedRecommendedProject.explanation?.map((reason, index) => (
+                    <p key={index}>{reason}</p>
+                  ))}
+
+                  <button
+                    onClick={() => handleApply(selectedRecommendedProject)}
+                    disabled={applications.some(app =>
+                      String(app.projectId) === String(selectedRecommendedProject._id)
+                    )}
+                  >
+                    {applications.some(app =>
+                      String(app.projectId) === String(selectedRecommendedProject._id)
+                    ) ? 'Already Applied' : 'Apply for Project'}
+                  </button>
+
+                  <button onClick={() => setSelectedRecommendedProject(null)}>
+                    Close Details
+                  </button>
+
+                </div>
+              )}
+
+            </section>
 
             <section className="activity-section" id="applications">
 
@@ -451,54 +453,54 @@ async function handleApply(project) {
                         </button>
 
                         {application.status === 'Pending' && (
-    <button
-        className="delete-application-btn"
-        onClick={async () => {
-            const confirmDelete = window.confirm(
-                `Withdraw your application for ${application.title}?`
-            );
+                          <button
+                            className="delete-application-btn"
+                            onClick={async () => {
+                              const confirmDelete = window.confirm(
+                                `Withdraw your application for ${application.title}?`
+                              );
 
-            if (!confirmDelete) return;
+                              if (!confirmDelete) return;
 
-            try {
-                const token = localStorage.getItem('token');
+                              try {
+                                const token = localStorage.getItem('token');
 
-                const response = await fetch(
-                    `http://localhost:5000/api/applications/${application.id}`,
-                    {
-                        method: 'DELETE',
-                        headers: {
-                            Authorization: `Bearer ${token}`
-                        }
-                    }
-                );
+                                const response = await fetch(
+                                  `http://localhost:5000/api/applications/${application.id}`,
+                                  {
+                                    method: 'DELETE',
+                                    headers: {
+                                      Authorization: `Bearer ${token}`
+                                    }
+                                  }
+                                );
 
-                const data = await response.json();
+                                const data = await response.json();
 
-                if (!response.ok) {
-                    throw new Error(data.message || 'Withdrawal failed');
-                }
+                                if (!response.ok) {
+                                  throw new Error(data.message || 'Withdrawal failed');
+                                }
 
-                setApplications(prev =>
-                    prev.filter(item => item.id !== application.id)
-                );
+                                setApplications(prev =>
+                                  prev.filter(item => item.id !== application.id)
+                                );
 
-                setSelectedApplication(null);
-                alert('Application withdrawn successfully!');
-            } catch (error) {
-                alert(error.message);
-            }
-        }}
-    >
-        Withdraw
-    </button>
-)}
+                                setSelectedApplication(null);
+                                alert('Application withdrawn successfully!');
+                              } catch (error) {
+                                alert(error.message);
+                              }
+                            }}
+                          >
+                            Withdraw
+                          </button>
+                        )}
                       </div>
                       <span>{application.company || 'Industry Partner'}</span>
                       <span>{application.appliedDate}</span>
                       <span className={`status-select ${application.status.toLowerCase()}`}>
-    {application.status}
-</span>
+                        {application.status}
+                      </span>
                     </div>
                   ))
                 )}
