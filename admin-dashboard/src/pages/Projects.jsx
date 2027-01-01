@@ -5,16 +5,15 @@ import { apiFetch } from "../api";
 function Projects() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
-
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const [selectedProject, setSelectedProject] = useState(null);
   const [modalMode, setModalMode] = useState("");
   const [formData, setFormData] = useState({});
 
-  // Fetch projects using admin authentication
   const fetchProjects = async () => {
     try {
       setLoading(true);
@@ -27,24 +26,24 @@ function Projects() {
         throw new Error(data.message || "Failed to fetch projects.");
       }
 
-      const formattedProjects = data.map((project) => ({
-        ...project,
-        id: project.id || project._id,
-        name: project.name || project.title || "",
-        company:
-          typeof project.company === "string"
-            ? project.company
-            : project.company?.companyName || "Not assigned",
-        skills: Array.isArray(project.skills)
-          ? project.skills.join(", ")
-          : project.skills || "",
-        duration: project.duration || "Not specified",
-        difficulty: project.difficulty || "Intermediate",
-        status: project.status || "Active",
-        category: project.category || "Not specified"
-      }));
-
-      setProjects(formattedProjects);
+      setProjects(
+        data.map((project) => ({
+          ...project,
+          id: project.id || project._id,
+          name: project.name || project.title || "",
+          company:
+            typeof project.company === "string"
+              ? project.company
+              : project.company?.companyName || "Not assigned",
+          skills: Array.isArray(project.skills)
+            ? project.skills.join(", ")
+            : project.skills || "",
+          duration: project.duration || "Not specified",
+          difficulty: project.difficulty || "Not recorded",
+          status: project.status || "Active",
+          category: project.category || "Not specified"
+        }))
+      );
     } catch (err) {
       console.error("Projects API Error:", err);
       setError(err.message || "Unable to load projects.");
@@ -57,7 +56,6 @@ function Projects() {
     fetchProjects();
   }, []);
 
-  // Search and filter
   const filteredProjects = projects.filter((project) => {
     const matchesSearch =
       project.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -69,20 +67,17 @@ function Projects() {
     return matchesSearch && matchesStatus;
   });
 
-  // View project
   const handleView = (project) => {
     setSelectedProject(project);
     setModalMode("view");
   };
 
-  // Open edit form
   const handleEdit = (project) => {
     setSelectedProject(project);
     setFormData({ ...project });
     setModalMode("edit");
   };
 
-  // Update form fields
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -92,38 +87,76 @@ function Projects() {
     }));
   };
 
-  // Local-only edit for now
-  const handleSave = (e) => {
+  // Save changes to MongoDB
+  const handleSave = async (e) => {
     e.preventDefault();
 
-    setProjects((previous) =>
-      previous.map((project) =>
-        project.id === selectedProject.id
-          ? { ...formData }
-          : project
-      )
-    );
+    try {
+      setSaving(true);
 
-    closeModal();
-    alert("Project updated in this session only.");
-  };
-
-  // Delete project
-  const handleDelete = (project) => {
-    const confirmDelete = window.confirm(
-      `Are you sure you want to delete "${project.name}" from this view?`
-    );
-
-    if (confirmDelete) {
-      setProjects((previous) =>
-        previous.filter((item) => item.id !== project.id)
+      const response = await apiFetch(
+        `/api/projects/${selectedProject.id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            title: formData.name,
+            skills: formData.skills,
+            duration: formData.duration,
+            status: formData.status
+          })
+        }
       );
 
-      alert("Project removed from this view only.");
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to update project.");
+      }
+
+      alert("Project updated successfully!");
+      closeModal();
+      await fetchProjects();
+    } catch (err) {
+      console.error("Update Project Error:", err);
+      alert(err.message || "Unable to update project.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  // Close modal
+  // Permanently delete project from MongoDB
+  const handleDelete = async (project) => {
+    const confirmDelete = window.confirm(
+      `Are you sure you want to permanently delete "${project.name}"? This will also delete its applications and progress record.`
+    );
+
+    if (!confirmDelete) return;
+
+    try {
+      const response = await apiFetch(
+        `/api/projects/${project.id}`,
+        {
+          method: "DELETE"
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to delete project.");
+      }
+
+      alert("Project deleted successfully!");
+      await fetchProjects();
+    } catch (err) {
+      console.error("Delete Project Error:", err);
+      alert(err.message || "Unable to delete project.");
+    }
+  };
+
   const closeModal = () => {
     setModalMode("");
     setSelectedProject(null);
@@ -137,7 +170,6 @@ function Projects() {
         <span>Total Projects: {filteredProjects.length}</span>
       </div>
 
-      {/* Search and Filter */}
       <div className="student-controls">
         <input
           type="text"
@@ -154,12 +186,10 @@ function Projects() {
         >
           <option value="All">All Projects</option>
           <option value="Active">Active</option>
-          <option value="Pending">Pending</option>
-          <option value="Completed">Completed</option>
+          <option value="Closed">Closed</option>
         </select>
       </div>
 
-      {/* Projects Table */}
       <div className="table-container">
         <table>
           <thead>
@@ -199,21 +229,17 @@ function Projects() {
                   <td>{project.skills || "Not specified"}</td>
                   <td>{project.duration}</td>
                   <td>{project.difficulty}</td>
-
                   <td>
                     <span
                       className={`status ${
                         project.status === "Active"
                           ? "active-status"
-                          : project.status === "Completed"
-                          ? "completed-status"
                           : "pending-status"
                       }`}
                     >
                       {project.status}
                     </span>
                   </td>
-
                   <td>
                     <div className="project-actions">
                       <button
@@ -251,54 +277,28 @@ function Projects() {
         </table>
       </div>
 
-      {/* View and Edit Modal */}
       {modalMode && selectedProject && (
         <div className="project-modal-overlay">
           <div className="project-modal">
             <div className="project-modal-header">
               <h2>
-                {modalMode === "view"
-                  ? "Project Details"
-                  : "Edit Project"}
+                {modalMode === "view" ? "Project Details" : "Edit Project"}
               </h2>
 
-              <button
-                className="modal-close-btn"
-                onClick={closeModal}
-              >
+              <button className="modal-close-btn" onClick={closeModal}>
                 ×
               </button>
             </div>
 
             {modalMode === "view" ? (
               <div className="project-details">
-                <p>
-                  <strong>Project Name:</strong> {selectedProject.name}
-                </p>
-
-                <p>
-                  <strong>Company:</strong> {selectedProject.company}
-                </p>
-
-                <p>
-                  <strong>Required Skills:</strong> {selectedProject.skills}
-                </p>
-
-                <p>
-                  <strong>Duration:</strong> {selectedProject.duration}
-                </p>
-
-                <p>
-                  <strong>Difficulty:</strong> {selectedProject.difficulty}
-                </p>
-
-                <p>
-                  <strong>Status:</strong> {selectedProject.status}
-                </p>
-
-                <p>
-                  <strong>Category:</strong> {selectedProject.category}
-                </p>
+                <p><strong>Project Name:</strong> {selectedProject.name}</p>
+                <p><strong>Company:</strong> {selectedProject.company}</p>
+                <p><strong>Required Skills:</strong> {selectedProject.skills}</p>
+                <p><strong>Duration:</strong> {selectedProject.duration}</p>
+                <p><strong>Difficulty:</strong> {selectedProject.difficulty}</p>
+                <p><strong>Status:</strong> {selectedProject.status}</p>
+                <p><strong>Category:</strong> {selectedProject.category}</p>
 
                 <button
                   className="edit-btn"
@@ -317,13 +317,8 @@ function Projects() {
                   required
                 />
 
-                <label>Company</label>
-                <input
-                  name="company"
-                  value={formData.company || ""}
-                  onChange={handleChange}
-                  required
-                />
+                <label>Company (read-only)</label>
+                <input value={formData.company || ""} readOnly />
 
                 <label>Required Skills</label>
                 <input
@@ -341,37 +336,30 @@ function Projects() {
                   required
                 />
 
-                <label>Difficulty</label>
-                <select
-                  name="difficulty"
-                  value={formData.difficulty || "Intermediate"}
-                  onChange={handleChange}
-                >
-                  <option>Beginner</option>
-                  <option>Intermediate</option>
-                  <option>Advanced</option>
-                </select>
-
                 <label>Status</label>
                 <select
                   name="status"
                   value={formData.status || "Active"}
                   onChange={handleChange}
                 >
-                  <option>Active</option>
-                  <option>Pending</option>
-                  <option>Completed</option>
+                  <option value="Active">Active</option>
+                  <option value="Closed">Closed</option>
                 </select>
 
                 <div className="project-modal-actions">
-                  <button type="submit" className="save-btn">
-                    Save Changes
+                  <button
+                    type="submit"
+                    className="save-btn"
+                    disabled={saving}
+                  >
+                    {saving ? "Saving..." : "Save Changes"}
                   </button>
 
                   <button
                     type="button"
                     className="cancel-btn"
                     onClick={closeModal}
+                    disabled={saving}
                   >
                     Cancel
                   </button>

@@ -1,4 +1,4 @@
-
+﻿
 const splitList = (value) => {
   if (Array.isArray(value)) {
     return value.map((x) => String(x).trim()).filter(Boolean);
@@ -36,7 +36,7 @@ const projectForAdmin = (p) => ({
   company: p.company?.companyName || "Not assigned",
   skills: p.skills,
   duration: p.duration,
-  difficulty: "Intermediate",
+  difficulty: p.difficulty?.level || "Intermediate",
   status: p.status,
   category: p.category || p.projectType,
   tags: p.tags || []

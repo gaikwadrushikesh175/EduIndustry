@@ -6,74 +6,54 @@ function Faculty() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
 
-  const [faculty, setFaculty] = useState([
-    {
-      id: 1,
-      name: "Dr. Amit Kulkarni",
-      email: "amit.kulkarni@college.edu",
-      department: "Computer Engineering",
-      expertise: "Artificial Intelligence, Machine Learning",
-      projects: 4,
-      status: "Available"
-    },
-    {
-      id: 2,
-      name: "Prof. Sneha Patil",
-      email: "sneha.patil@college.edu",
-      department: "Information Technology",
-      expertise: "Web Development, React, Node.js",
-      projects: 3,
-      status: "Busy"
-    },
-    {
-      id: 3,
-      name: "Dr. Rajesh Sharma",
-      email: "rajesh.sharma@college.edu",
-      department: "Electronics Engineering",
-      expertise: "IoT, Embedded Systems",
-      projects: 2,
-      status: "Available"
-    },
-    {
-      id: 4,
-      name: "Prof. Priya Deshmukh",
-      email: "priya.deshmukh@college.edu",
-      department: "Computer Engineering",
-      expertise: "Data Science, Python, SQL",
-      projects: 5,
-      status: "Busy"
-    },
-    {
-      id: 5,
-      name: "Dr. Rahul Joshi",
-      email: "rahul.joshi@college.edu",
-      department: "Mechanical Engineering",
-      expertise: "Automation, Robotics",
-      projects: 1,
-      status: "Available"
-    }
-  ]);
+  const [faculty, setFaculty] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [facultyError, setFacultyError] = useState("");
 
-  // AI Faculty Matching
   const [aiFaculty, setAiFaculty] = useState([]);
   const [aiLoading, setAiLoading] = useState(true);
   const [aiError, setAiError] = useState("");
 
+  const [selectedFaculty, setSelectedFaculty] = useState(null);
+  const [modalMode, setModalMode] = useState("");
+  const [formData, setFormData] = useState({});
+
+  // Fetch faculty from MongoDB
+  const fetchFaculty = async () => {
+    try {
+      setLoading(true);
+      setFacultyError("");
+
+      const response = await apiFetch("/api/faculty");
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to fetch faculty.");
+      }
+
+      setFaculty(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setFacultyError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // AI Faculty Matching
   const fetchAIFaculty = async () => {
     try {
       setAiLoading(true);
       setAiError("");
 
       const response = await apiFetch("/api/faculty-matching");
+      const data = await response.json();
 
       if (!response.ok) {
-        const data = await response.json();
         throw new Error(
           data.message || "Unable to fetch AI faculty recommendations."
         );
       }
-
-      const data = await response.json();
 
       if (!Array.isArray(data)) {
         throw new Error("Invalid faculty matching data.");
@@ -88,12 +68,9 @@ function Faculty() {
   };
 
   useEffect(() => {
+    fetchFaculty();
     fetchAIFaculty();
   }, []);
-
-  const [selectedFaculty, setSelectedFaculty] = useState(null);
-  const [modalMode, setModalMode] = useState("");
-  const [formData, setFormData] = useState({});
 
   // Search and filter
   const filteredFaculty = faculty.filter((member) => {
@@ -115,6 +92,20 @@ function Faculty() {
     setModalMode("view");
   };
 
+  // Add faculty
+  const handleAdd = () => {
+    setSelectedFaculty(null);
+    setFormData({
+      name: "",
+      email: "",
+      department: "",
+      expertise: "",
+      projects: 0,
+      status: "Available"
+    });
+    setModalMode("add");
+  };
+
   // Edit faculty
   const handleEdit = (member) => {
     setSelectedFaculty(member);
@@ -132,34 +123,80 @@ function Faculty() {
     }));
   };
 
-  // Save changes (currently local UI only)
-  const handleSave = (e) => {
+  // Add or update faculty in MongoDB
+  const handleSave = async (e) => {
     e.preventDefault();
 
-    setFaculty((previous) =>
-      previous.map((member) =>
-        member.id === selectedFaculty.id
-          ? { ...formData, projects: Number(formData.projects) }
-          : member
-      )
-    );
+    try {
+      const payload = {
+        name: formData.name.trim(),
+        email: formData.email.trim().toLowerCase(),
+        department: formData.department.trim(),
+        expertise: formData.expertise.trim(),
+        projects: Number(formData.projects),
+        status: formData.status
+      };
 
-    closeModal();
-    alert("Faculty details updated successfully!");
+      const isEditing = modalMode === "edit";
+
+      const response = await apiFetch(
+        isEditing
+          ? `/api/faculty/${selectedFaculty._id}`
+          : "/api/faculty",
+        {
+          method: isEditing ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to save faculty.");
+      }
+
+      await fetchFaculty();
+      closeModal();
+
+      alert(
+        isEditing
+          ? "Faculty details updated successfully!"
+          : "Faculty member added successfully!"
+      );
+    } catch (error) {
+      alert(error.message);
+    }
   };
 
-  // Delete faculty (currently local UI only)
-  const handleDelete = (member) => {
+  // Delete faculty from MongoDB
+  const handleDelete = async (member) => {
     const confirmDelete = window.confirm(
       `Are you sure you want to delete ${member.name}?`
     );
 
-    if (confirmDelete) {
-      setFaculty((previous) =>
-        previous.filter((item) => item.id !== member.id)
+    if (!confirmDelete) return;
+
+    try {
+      const response = await apiFetch(
+        `/api/faculty/${member._id}`,
+        {
+          method: "DELETE"
+        }
       );
 
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to delete faculty.");
+      }
+
+      await fetchFaculty();
       alert("Faculty member deleted successfully!");
+    } catch (error) {
+      alert(error.message);
     }
   };
 
@@ -310,7 +347,22 @@ function Faculty() {
       {/* Faculty Management */}
       <div className="section-header">
         <h2>Faculty Management</h2>
-        <span>Total Faculty: {filteredFaculty.length}</span>
+
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "12px"
+        }}>
+          <span>Total Faculty: {filteredFaculty.length}</span>
+
+          <button
+            className="save-btn"
+            type="button"
+            onClick={handleAdd}
+          >
+            + Add Faculty
+          </button>
+        </div>
       </div>
 
       {/* Faculty Statistics */}
@@ -363,87 +415,96 @@ function Faculty() {
       {/* Faculty Table */}
       <div className="table-container">
 
-        <table>
-          <thead>
-            <tr>
-              <th>Faculty Name</th>
-              <th>Email</th>
-              <th>Department</th>
-              <th>Expertise</th>
-              <th>Projects Mentored</th>
-              <th>Availability</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-
-          <tbody>
-
-            {filteredFaculty.length > 0 ? (
-              filteredFaculty.map((member) => (
-                <tr key={member.id}>
-
-                  <td>{member.name}</td>
-                  <td>{member.email}</td>
-                  <td>{member.department}</td>
-                  <td>{member.expertise}</td>
-                  <td>{member.projects}</td>
-
-                  <td>
-                    <span
-                      className={`status ${
-                        member.status === "Available"
-                          ? "active-status"
-                          : "pending-status"
-                      }`}
-                    >
-                      {member.status}
-                    </span>
-                  </td>
-
-                  <td>
-                    <div className="project-actions">
-
-                      <button
-                        className="view-btn"
-                        onClick={() => handleView(member)}
-                      >
-                        View
-                      </button>
-
-                      <button
-                        className="edit-btn"
-                        onClick={() => handleEdit(member)}
-                      >
-                        Edit
-                      </button>
-
-                      <button
-                        className="delete-btn"
-                        onClick={() => handleDelete(member)}
-                      >
-                        Delete
-                      </button>
-
-                    </div>
-                  </td>
-
-                </tr>
-              ))
-            ) : (
+        {loading ? (
+          <p style={{ padding: "20px" }}>Loading faculty...</p>
+        ) : facultyError ? (
+          <div style={{ padding: "20px" }}>
+            <p>{facultyError}</p>
+            <button onClick={fetchFaculty}>Retry</button>
+          </div>
+        ) : (
+          <table>
+            <thead>
               <tr>
-                <td colSpan="7" style={{ textAlign: "center" }}>
-                  No faculty members found.
-                </td>
+                <th>Faculty Name</th>
+                <th>Email</th>
+                <th>Department</th>
+                <th>Expertise</th>
+                <th>Projects Mentored</th>
+                <th>Availability</th>
+                <th>Actions</th>
               </tr>
-            )}
+            </thead>
 
-          </tbody>
-        </table>
+            <tbody>
+
+              {filteredFaculty.length > 0 ? (
+                filteredFaculty.map((member) => (
+                  <tr key={member._id}>
+
+                    <td>{member.name}</td>
+                    <td>{member.email}</td>
+                    <td>{member.department}</td>
+                    <td>{member.expertise}</td>
+                    <td>{member.projects}</td>
+
+                    <td>
+                      <span
+                        className={`status ${
+                          member.status === "Available"
+                            ? "active-status"
+                            : "pending-status"
+                        }`}
+                      >
+                        {member.status}
+                      </span>
+                    </td>
+
+                    <td>
+                      <div className="project-actions">
+
+                        <button
+                          className="view-btn"
+                          onClick={() => handleView(member)}
+                        >
+                          View
+                        </button>
+
+                        <button
+                          className="edit-btn"
+                          onClick={() => handleEdit(member)}
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          className="delete-btn"
+                          onClick={() => handleDelete(member)}
+                        >
+                          Delete
+                        </button>
+
+                      </div>
+                    </td>
+
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="7" style={{ textAlign: "center" }}>
+                    No faculty members found.
+                  </td>
+                </tr>
+              )}
+
+            </tbody>
+          </table>
+        )}
 
       </div>
 
-      {/* View and Edit Modal */}
-      {modalMode && selectedFaculty && (
+      {/* View, Add and Edit Modal */}
+      {modalMode && (
         <div className="project-modal-overlay">
 
           <div className="project-modal">
@@ -452,7 +513,9 @@ function Faculty() {
               <h2>
                 {modalMode === "view"
                   ? "Faculty Details"
-                  : "Edit Faculty"}
+                  : modalMode === "add"
+                    ? "Add Faculty"
+                    : "Edit Faculty"}
               </h2>
 
               <button
@@ -550,14 +613,14 @@ function Faculty() {
                   value={formData.status}
                   onChange={handleChange}
                 >
-                  <option>Available</option>
-                  <option>Busy</option>
+                  <option value="Available">Available</option>
+                  <option value="Busy">Busy</option>
                 </select>
 
                 <div className="project-modal-actions">
 
                   <button type="submit" className="save-btn">
-                    Save Changes
+                    {modalMode === "add" ? "Add Faculty" : "Save Changes"}
                   </button>
 
                   <button

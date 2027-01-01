@@ -5,47 +5,41 @@ function generateAdminAnalytics(
     faculty,
     recommendations
 ) {
-
     // Total platform statistics
     const totalStudents = students.length;
     const totalProjects = projects.length;
     const totalFaculty = faculty.length;
 
-    // Project recommendation statistics
+    // Recommendation statistics
     const totalRecommendations = recommendations.length;
 
     const averageMatchScore = totalRecommendations === 0
         ? 0
         : recommendations.reduce(
-            (sum, project) => sum + project.finalScore,
+            (sum, recommendation) =>
+                sum + recommendation.finalScore,
             0
         ) / totalRecommendations;
 
-    // Difficulty distribution
+    // Count each actual project only once
     const difficultyDistribution = {};
 
-    recommendations.forEach(project => {
+    projects.forEach(project => {
+        const difficulty = project.difficulty?.level;
 
-        const difficulty = project.difficulty.level;
-
-        difficultyDistribution[difficulty] =
-            (difficultyDistribution[difficulty] || 0) + 1;
-
+        if (difficulty) {
+            difficultyDistribution[difficulty] =
+                (difficultyDistribution[difficulty] || 0) + 1;
+        }
     });
 
     return {
-
         totalStudents,
         totalProjects,
         totalFaculty,
         totalRecommendations,
-
-        averageMatchScore: Number(
-            averageMatchScore.toFixed(2)
-        ),
-
+        averageMatchScore: Number(averageMatchScore.toFixed(2)),
         difficultyDistribution
-
     };
 }
 

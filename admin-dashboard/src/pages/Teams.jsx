@@ -3,33 +3,90 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "../api";
 
 function Teams() {
-    // No real team-management records are available yet.
     const [teams, setTeams] = useState([]);
-
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
+
     const [selectedTeam, setSelectedTeam] = useState(null);
     const [modalMode, setModalMode] = useState("");
+
+    const [loading, setLoading] = useState(true);
+    const [pageError, setPageError] = useState("");
+    const [saving, setSaving] = useState(false);
+
+    // Create Team states
+    const [teamOptions, setTeamOptions] = useState([]);
+    const [createForm, setCreateForm] = useState({
+        name: "",
+        projectId: "",
+        memberIds: [],
+        leaderId: "",
+        mentor: "",
+        status: "Pending"
+    });
+
+    // Separate Edit Team form state
+    const [editForm, setEditForm] = useState({
+        name: "",
+        project: "",
+        leader: "",
+        members: 0,
+        mentor: "",
+        status: "Pending"
+    });
 
     // AI Team Formation states
     const [aiTeam, setAiTeam] = useState(null);
     const [aiLoading, setAiLoading] = useState(true);
     const [aiError, setAiError] = useState("");
 
-    // Fetch AI-generated team using admin authentication
+    // API helper
+    const readResponse = async (response) => {
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Something went wrong.");
+        }
+
+        return data;
+    };
+
+    // Fetch saved teams
+    const fetchTeams = async () => {
+        try {
+            setPageError("");
+
+            const response = await apiFetch("/api/teams/managed");
+            const data = await readResponse(response);
+
+            setTeams(Array.isArray(data) ? data : []);
+        } catch (error) {
+            setPageError(error.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Fetch projects and accepted students
+    const fetchTeamOptions = async () => {
+        try {
+            const response = await apiFetch("/api/teams/options");
+            const data = await readResponse(response);
+
+            setTeamOptions(data.projects || []);
+        } catch (error) {
+            setPageError(error.message);
+        }
+    };
+
+    // Fetch AI-generated team
     const fetchAITeam = async () => {
         try {
             setAiLoading(true);
             setAiError("");
 
             const response = await apiFetch("/api/teams");
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.message || "Failed to fetch AI team data."
-                );
-            }
+            const data = await readResponse(response);
 
             const normalizedData = Array.isArray(data)
                 ? { team: data }
@@ -50,10 +107,25 @@ function Teams() {
     };
 
     useEffect(() => {
+        fetchTeams();
+        fetchTeamOptions();
         fetchAITeam();
     }, []);
 
-    // Team statistics
+    // Available projects for creating a team
+    const availableProjects = teamOptions.filter(
+        project => !teams.some(
+            team => team.projectId === project.id
+        )
+    );
+
+    const selectedProject = teamOptions.find(
+        project => project.id === createForm.projectId
+    );
+
+    const availableStudents = selectedProject?.acceptedStudents || [];
+
+    // Statistics
     const totalTeams = teams.length;
 
     const activeTeams = teams.filter(
@@ -73,10 +145,10 @@ function Teams() {
         const search = searchTerm.toLowerCase();
 
         const matchesSearch =
-            team.name.toLowerCase().includes(search) ||
-            team.project.toLowerCase().includes(search) ||
-            team.leader.toLowerCase().includes(search) ||
-            team.mentor.toLowerCase().includes(search);
+            (team.name || "").toLowerCase().includes(search) ||
+            (team.project || "").toLowerCase().includes(search) ||
+            (team.leader || "").toLowerCase().includes(search) ||
+            (team.mentor || "").toLowerCase().includes(search);
 
         const matchesStatus =
             statusFilter === "All" ||
@@ -85,63 +157,235 @@ function Teams() {
         return matchesSearch && matchesStatus;
     });
 
-    // Open view modal
+    // Open Create modal
+    const handleCreate = () => {
+        setCreateForm({
+            name: "",
+            projectId: "",
+            memberIds: [],
+            leaderId: "",
+            mentor: "",
+            status: "Pending"
+        });
+
+        setModalMode("create");
+        setSelectedTeam(null);
+
+        fetchTeamOptions();
+    };
+
+    // Open View modal
     const handleView = (team) => {
         setSelectedTeam({ ...team });
         setModalMode("view");
     };
 
-    // Open edit modal
+    // Open Edit modal and populate separate form
     const handleEdit = (team) => {
         setSelectedTeam({ ...team });
+
+        setEditForm({
+            name: team.name || "",
+            project: team.project || "",
+            leader: team.leader || "",
+            members: team.members ?? 0,
+            mentor: team.mentor || "",
+            status: team.status || "Pending"
+        });
+
         setModalMode("edit");
     };
 
-    // Update selected team details
-    const handleChange = (e) => {
+    // Change create form
+    const handleCreateChange = (e) => {
         const { name, value } = e.target;
 
-        setSelectedTeam(previous => ({
+        setCreateForm(previous => ({
             ...previous,
-            [name]: name === "members" ? Number(value) : value
+            [name]: value
         }));
     };
 
-    // Save edited team
-    const handleSave = () => {
-        if (
-            !selectedTeam.name.trim() ||
-            !selectedTeam.project.trim() ||
-            !selectedTeam.leader.trim() ||
-            !selectedTeam.mentor.trim() ||
-            selectedTeam.members < 1
-        ) {
-            alert("Please enter valid team details.");
+    // Change selected project
+    const handleProjectChange = (e) => {
+        setCreateForm(previous => ({
+            ...previous,
+            projectId: e.target.value,
+            memberIds: [],
+            leaderId: ""
+        }));
+    };
+
+    // Select or unselect students
+    const handleMemberToggle = (studentId) => {
+        setCreateForm(previous => {
+            const alreadySelected = previous.memberIds.includes(studentId);
+
+            const memberIds = alreadySelected
+                ? previous.memberIds.filter(id => id !== studentId)
+                : [...previous.memberIds, studentId];
+
+            return {
+                ...previous,
+                memberIds,
+                leaderId: memberIds.includes(previous.leaderId)
+                    ? previous.leaderId
+                    : ""
+            };
+        });
+    };
+
+    // Create and save team
+    const handleCreateSubmit = async (e) => {
+        e.preventDefault();
+
+        if (!createForm.name.trim()) {
+            alert("Please enter a team name.");
             return;
         }
 
-        setTeams(previous =>
-            previous.map(team =>
-                team.id === selectedTeam.id ? selectedTeam : team
-            )
-        );
+        if (!createForm.projectId) {
+            alert("Please select a project.");
+            return;
+        }
 
-        setModalMode("");
-        setSelectedTeam(null);
+        if (createForm.memberIds.length === 0) {
+            alert("Please select at least one team member.");
+            return;
+        }
 
-        alert("Team updated successfully!");
+        if (!createForm.leaderId) {
+            alert("Please select a team leader.");
+            return;
+        }
+
+        if (
+            selectedProject &&
+            createForm.memberIds.length > selectedProject.maxStudents
+        ) {
+            alert(
+                `This project allows only ${selectedProject.maxStudents} students.`
+            );
+            return;
+        }
+
+        try {
+            setSaving(true);
+
+            const response = await apiFetch("/api/teams", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(createForm)
+            });
+
+            const data = await readResponse(response);
+
+            setTeams(previous => [data.team, ...previous]);
+
+            setModalMode("");
+            setCreateForm({
+                name: "",
+                projectId: "",
+                memberIds: [],
+                leaderId: "",
+                mentor: "",
+                status: "Pending"
+            });
+
+            await fetchTeamOptions();
+
+            alert(data.message || "Team created successfully.");
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            setSaving(false);
+        }
     };
 
-    // Delete team
-    const handleDelete = (id) => {
+    // Change separate edit form
+    const handleEditChange = (e) => {
+        const { name, value } = e.target;
+
+        setEditForm(previous => ({
+            ...previous,
+            [name]: value
+        }));
+    };
+
+    // Save edited team to MongoDB
+    const handleSave = async () => {
+        if (!selectedTeam) return;
+
+        if (!editForm.name.trim()) {
+            alert("Please enter a team name.");
+            return;
+        }
+
+        try {
+            setSaving(true);
+
+            const response = await apiFetch(
+                `/api/teams/${selectedTeam.id}`,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        name: editForm.name.trim(),
+                        mentor: editForm.mentor.trim(),
+                        status: editForm.status
+                    })
+                }
+            );
+
+            const data = await readResponse(response);
+
+            setTeams(previous =>
+                previous.map(team =>
+                    team.id === selectedTeam.id
+                        ? data.team
+                        : team
+                )
+            );
+
+            setModalMode("");
+            setSelectedTeam(null);
+
+            alert(data.message || "Team updated successfully.");
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    // Delete team from MongoDB
+    const handleDelete = async (id) => {
         const confirmDelete = window.confirm(
-            "Are you sure you want to delete this team?"
+            "Are you sure you want to permanently delete this team?"
         );
 
-        if (confirmDelete) {
+        if (!confirmDelete) return;
+
+        try {
+            const response = await apiFetch(`/api/teams/${id}`, {
+                method: "DELETE"
+            });
+
+            const data = await readResponse(response);
+
             setTeams(previous =>
                 previous.filter(team => team.id !== id)
             );
+
+            alert(data.message || "Team deleted successfully.");
+
+            await fetchTeamOptions();
+        } catch (error) {
+            alert(error.message);
         }
     };
 
@@ -149,6 +393,15 @@ function Teams() {
     const closeModal = () => {
         setModalMode("");
         setSelectedTeam(null);
+
+        setEditForm({
+            name: "",
+            project: "",
+            leader: "",
+            members: 0,
+            mentor: "",
+            status: "Pending"
+        });
     };
 
     return (
@@ -156,8 +409,38 @@ function Teams() {
 
             <div className="section-header">
                 <h2>Team Management</h2>
-                <span>Total Teams: {totalTeams}</span>
+
+                <div style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px"
+                }}>
+                    <span>Total Teams: {totalTeams}</span>
+
+                    <button
+                        className="save-btn"
+                        onClick={handleCreate}
+                    >
+                        + Create Team
+                    </button>
+                </div>
             </div>
+
+            {pageError && (
+                <div className="ai-team-error">
+                    <p>{pageError}</p>
+
+                    <button
+                        className="ai-retry-btn"
+                        onClick={() => {
+                            fetchTeams();
+                            fetchTeamOptions();
+                        }}
+                    >
+                        Retry
+                    </button>
+                </div>
+            )}
 
             {/* AI Team Formation */}
             <div className="ai-team-section">
@@ -200,7 +483,6 @@ function Teams() {
                 ) : (
                     <div className="ai-team-content">
 
-                        {/* Selected Project */}
                         <div className="ai-project-info">
                             <div>
                                 <span className="ai-project-label">
@@ -222,7 +504,6 @@ function Teams() {
                             </div>
                         </div>
 
-                        {/* AI Team Summary */}
                         <div className="ai-team-summary">
 
                             <div className="ai-summary-box">
@@ -247,7 +528,6 @@ function Teams() {
 
                         </div>
 
-                        {/* Skill Coverage Progress */}
                         <div className="ai-coverage-section">
 
                             <div className="ai-coverage-heading">
@@ -274,7 +554,6 @@ function Teams() {
 
                         </div>
 
-                        {/* Selected Team Members */}
                         <h3 className="ai-subheading">
                             Selected Team Members
                         </h3>
@@ -316,7 +595,6 @@ function Teams() {
                             <p>No students selected for this project yet.</p>
                         )}
 
-                        {/* Covered and Missing Skills */}
                         <div className="ai-skills-result">
 
                             <div>
@@ -434,14 +712,20 @@ function Teams() {
                     </thead>
 
                     <tbody>
-                        {filteredTeams.length > 0 ? (
+                        {loading ? (
+                            <tr>
+                                <td colSpan="7" style={{ textAlign: "center" }}>
+                                    Loading teams...
+                                </td>
+                            </tr>
+                        ) : filteredTeams.length > 0 ? (
                             filteredTeams.map(team => (
                                 <tr key={team.id}>
                                     <td>{team.name}</td>
                                     <td>{team.project}</td>
                                     <td>{team.leader}</td>
                                     <td>{team.members}</td>
-                                    <td>{team.mentor}</td>
+                                    <td>{team.mentor || "Not assigned"}</td>
 
                                     <td>
                                         <span
@@ -487,10 +771,7 @@ function Teams() {
                             ))
                         ) : (
                             <tr>
-                                <td
-                                    colSpan="7"
-                                    style={{ textAlign: "center" }}
-                                >
+                                <td colSpan="7" style={{ textAlign: "center" }}>
                                     No teams found.
                                 </td>
                             </tr>
@@ -500,15 +781,24 @@ function Teams() {
 
             </div>
 
-            {/* View and Edit Modal */}
-            {selectedTeam && (
+            {/* Create, View and Edit Modals */}
+            {modalMode && (
                 <div className="project-modal-overlay">
 
-                    <div className="project-modal">
+                    <div
+                        className="project-modal"
+                        style={{
+                            maxWidth: modalMode === "create" ? "650px" : "500px",
+                            maxHeight: "85vh",
+                            overflowY: "auto"
+                        }}
+                    >
 
                         <div className="project-modal-header">
                             <h2>
-                                {modalMode === "view"
+                                {modalMode === "create"
+                                    ? "Create New Team"
+                                    : modalMode === "view"
                                     ? "Team Details"
                                     : "Edit Team"}
                             </h2>
@@ -521,7 +811,175 @@ function Teams() {
                             </button>
                         </div>
 
-                        {modalMode === "view" ? (
+                        {/* CREATE FORM */}
+                        {modalMode === "create" && (
+                            <form
+                                className="project-edit-form"
+                                onSubmit={handleCreateSubmit}
+                            >
+
+                                <label>Team Name</label>
+                                <input
+                                    type="text"
+                                    name="name"
+                                    placeholder="Enter team name"
+                                    value={createForm.name}
+                                    onChange={handleCreateChange}
+                                    required
+                                    maxLength="120"
+                                />
+
+                                <label>Select Project</label>
+                                <select
+                                    name="projectId"
+                                    value={createForm.projectId}
+                                    onChange={handleProjectChange}
+                                    required
+                                >
+                                    <option value="">Choose a project</option>
+
+                                    {availableProjects.map(project => (
+                                        <option
+                                            key={project.id}
+                                            value={project.id}
+                                        >
+                                            {project.title} (Max {project.maxStudents} students)
+                                        </option>
+                                    ))}
+                                </select>
+
+                                {availableProjects.length === 0 && (
+                                    <p style={{ color: "#d97706" }}>
+                                        No available projects. A project must
+                                        be active and must not already have a team.
+                                    </p>
+                                )}
+
+                                <label>
+                                    Select Accepted Students
+                                </label>
+
+                                {!createForm.projectId ? (
+                                    <p>Select a project first.</p>
+                                ) : availableStudents.length === 0 ? (
+                                    <p>
+                                        No accepted students are available
+                                        for this project.
+                                    </p>
+                                ) : (
+                                    <div style={{
+                                        border: "1px solid #ddd",
+                                        borderRadius: "8px",
+                                        padding: "12px",
+                                        maxHeight: "180px",
+                                        overflowY: "auto"
+                                    }}>
+                                        {availableStudents.map(student => (
+                                            <label
+                                                key={student.id}
+                                                style={{
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    gap: "10px",
+                                                    padding: "7px 0",
+                                                    cursor: "pointer"
+                                                }}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={createForm.memberIds.includes(student.id)}
+                                                    disabled={
+                                                        !createForm.memberIds.includes(student.id) &&
+                                                        createForm.memberIds.length >= (selectedProject?.maxStudents || 0)
+                                                    }
+                                                    onChange={() => handleMemberToggle(student.id)}
+                                                />
+
+                                                <span>
+                                                    {student.name} ({student.email})
+                                                </span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+
+                                <p style={{ fontSize: "13px", color: "#666" }}>
+                                    Selected: {createForm.memberIds.length}
+                                    {" / "}
+                                    {selectedProject?.maxStudents || 0} students
+                                </p>
+
+                                <label>Team Leader</label>
+                                <select
+                                    name="leaderId"
+                                    value={createForm.leaderId}
+                                    onChange={handleCreateChange}
+                                    required
+                                    disabled={createForm.memberIds.length === 0}
+                                >
+                                    <option value="">Choose team leader</option>
+
+                                    {availableStudents
+                                        .filter(student =>
+                                            createForm.memberIds.includes(student.id)
+                                        )
+                                        .map(student => (
+                                            <option
+                                                key={student.id}
+                                                value={student.id}
+                                            >
+                                                {student.name}
+                                            </option>
+                                        ))}
+                                </select>
+
+                                <label>Faculty Mentor</label>
+                                <input
+                                    type="text"
+                                    name="mentor"
+                                    placeholder="Enter faculty mentor name"
+                                    value={createForm.mentor}
+                                    onChange={handleCreateChange}
+                                    maxLength="120"
+                                />
+
+                                <label>Status</label>
+                                <select
+                                    name="status"
+                                    value={createForm.status}
+                                    onChange={handleCreateChange}
+                                >
+                                    <option value="Pending">Pending</option>
+                                    <option value="Active">Active</option>
+                                    <option value="Completed">Completed</option>
+                                </select>
+
+                                <div className="project-modal-actions">
+
+                                    <button
+                                        type="submit"
+                                        className="save-btn"
+                                        disabled={saving || availableProjects.length === 0}
+                                    >
+                                        {saving ? "Creating..." : "Create Team"}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="cancel-btn"
+                                        onClick={closeModal}
+                                        disabled={saving}
+                                    >
+                                        Cancel
+                                    </button>
+
+                                </div>
+
+                            </form>
+                        )}
+
+                        {/* VIEW MODAL */}
+                        {modalMode === "view" && selectedTeam && (
                             <div className="project-details">
 
                                 <p>
@@ -540,13 +998,29 @@ function Teams() {
                                 </p>
 
                                 <p>
+                                    <strong>Team Members:</strong>
+                                </p>
+
+                                {selectedTeam.memberNames?.length > 0 ? (
+                                    <ul>
+                                        {selectedTeam.memberNames.map(
+                                            (name, index) => (
+                                                <li key={index}>{name}</li>
+                                            )
+                                        )}
+                                    </ul>
+                                ) : (
+                                    <p>No members assigned.</p>
+                                )}
+
+                                <p>
                                     <strong>Number of Members:</strong>{" "}
                                     {selectedTeam.members}
                                 </p>
 
                                 <p>
                                     <strong>Faculty Mentor:</strong>{" "}
-                                    {selectedTeam.mentor}
+                                    {selectedTeam.mentor || "Not assigned"}
                                 </p>
 
                                 <p>
@@ -554,56 +1028,64 @@ function Teams() {
                                     {selectedTeam.status}
                                 </p>
 
+                                <button
+                                    className="cancel-btn"
+                                    onClick={closeModal}
+                                >
+                                    Close
+                                </button>
+
                             </div>
-                        ) : (
+                        )}
+
+                        {/* EDIT MODAL */}
+                        {modalMode === "edit" && selectedTeam && (
                             <div className="project-edit-form">
 
                                 <label>Team Name</label>
                                 <input
                                     type="text"
                                     name="name"
-                                    value={selectedTeam.name}
-                                    onChange={handleChange}
+                                    value={editForm.name}
+                                    onChange={handleEditChange}
+                                    maxLength="120"
                                 />
 
-                                <label>Project Name</label>
+                                <label>Project</label>
                                 <input
                                     type="text"
-                                    name="project"
-                                    value={selectedTeam.project}
-                                    onChange={handleChange}
+                                    value={editForm.project}
+                                    disabled
                                 />
 
                                 <label>Team Leader</label>
                                 <input
                                     type="text"
-                                    name="leader"
-                                    value={selectedTeam.leader}
-                                    onChange={handleChange}
+                                    value={editForm.leader}
+                                    disabled
                                 />
 
                                 <label>Number of Members</label>
                                 <input
                                     type="number"
-                                    name="members"
-                                    min="1"
-                                    value={selectedTeam.members}
-                                    onChange={handleChange}
+                                    value={editForm.members}
+                                    disabled
                                 />
 
                                 <label>Faculty Mentor</label>
                                 <input
                                     type="text"
                                     name="mentor"
-                                    value={selectedTeam.mentor}
-                                    onChange={handleChange}
+                                    value={editForm.mentor}
+                                    onChange={handleEditChange}
+                                    maxLength="120"
                                 />
 
                                 <label>Status</label>
                                 <select
                                     name="status"
-                                    value={selectedTeam.status}
-                                    onChange={handleChange}
+                                    value={editForm.status}
+                                    onChange={handleEditChange}
                                 >
                                     <option value="Active">Active</option>
                                     <option value="Pending">Pending</option>
@@ -613,15 +1095,19 @@ function Teams() {
                                 <div className="project-modal-actions">
 
                                     <button
+                                        type="button"
                                         className="save-btn"
                                         onClick={handleSave}
+                                        disabled={saving}
                                     >
-                                        Save Changes
+                                        {saving ? "Saving..." : "Save Changes"}
                                     </button>
 
                                     <button
+                                        type="button"
                                         className="cancel-btn"
                                         onClick={closeModal}
+                                        disabled={saving}
                                     >
                                         Cancel
                                     </button>
