@@ -2052,3 +2052,188 @@ body {
   font-size: 12px;
   font-weight: 500;
 }
+.view-individual-students-btn {
+  display: inline-block;
+  padding: 12px 22px;
+  margin-top: 15px;
+  background: #2563eb;
+  color: #ffffff;
+  text-decoration: none;
+  border-radius: 8px;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+.view-individual-students-btn:hover {
+  background: #1d4ed8;
+}
+.view-individual-students-btn {
+  display: inline-block;
+  padding: 9px 16px;
+  background: #2563eb;
+  color: white;
+  text-decoration: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.2s ease;
+}
+
+.view-individual-students-btn:hover {
+  background: #1d4ed8;
+}
+
+/* Team Member Horizontal Cards */
+.team-members-heading {
+  margin-top: 25px;
+  margin-bottom: 14px;
+}
+
+.team-member-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 15px 0 25px;
+}
+
+.team-member-card {
+  width: 100%;
+  padding: 15px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.team-member-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.team-member-card-header strong {
+  font-size: 15px;
+  color: #1e293b;
+}
+
+.team-member-count {
+  font-size: 12px;
+  color: #2563eb;
+  background: #eff6ff;
+  padding: 5px 9px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.team-member-skills,
+.team-member-contributions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 9px;
+  font-size: 13px;
+}
+
+.team-member-skills strong,
+.team-member-contributions strong {
+  color: #475569;
+}
+
+.team-member-skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.team-member-skill-tag {
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+}
+
+.team-member-contributions span {
+  color: #15803d;
+  font-weight: 500;
+}
+
+.no-member-skills {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+/* Covered and Missing Skills */
+.team-skill-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin: 22px 0;
+}
+
+.team-skill-block {
+  padding: 16px;
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.team-skill-block h4 {
+  margin: 0 0 13px;
+}
+
+.covered-skills-block {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.covered-skills-block h4 {
+  color: #15803d;
+}
+
+.missing-skills-block {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.missing-skills-block h4 {
+  color: #dc2626;
+}
+
+.team-final-skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.covered-skill-tag,
+.missing-skill-tag {
+  display: inline-block;
+  padding: 6px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.covered-skill-tag {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.missing-skill-tag {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+@media (max-width: 600px) {
+  .team-skill-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .team-member-card-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

@@ -60,15 +60,15 @@ function RecommendedStudents() {
       try {
         setLoading(true);
         setError("");
-        const { data } = await API.post("/company-recommendations", {
-          id: resolvedProjectId,
-          title: project.title,
-          description: project.description,
-          skills: project.skills,
-          duration: project.duration,
-          projectType: project.projectType,
-        });
-        if (!cancelled) setStudents(data.recommendations || []);
+        const { data } = await API.get(
+  `/recommendations/students/${resolvedProjectId}`
+);
+
+if (!cancelled) {
+  setStudents(
+    Array.isArray(data) ? data : data.recommendations || []
+  );
+}
       } catch (err) {
         if (!cancelled) {
           console.error("Recommendation error:", err);

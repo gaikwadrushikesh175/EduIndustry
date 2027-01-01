@@ -13,9 +13,31 @@ function asAiProject(p){
   const skills=splitList(p.skills);
   return {id:String(p._id),title:p.title,category:p.category||p.projectType,tags:p.tags||[],durationWeeks:parseInt(p.duration,10)||8,requiredSkills:skills.map(name=>({name,weight:3,requiredLevel:2}))};
 }
-function asAiStudent(s){
-  return {id:String(s._id),name:s.name,skills:splitList(s.skills).map(name=>({name,level:2})),interests:splitList(s.interests),availableDurationWeeks:s.availableDurationWeeks||8};
+
+function asAiStudent(s) {
+  const savedLevels = s.skillLevels || [];
+
+  const skills = splitList(s.skills).map((name) => {
+    const saved = savedLevels.find(
+      (item) =>
+        item.name?.trim().toLowerCase() === name.toLowerCase()
+    );
+
+    return {
+      name,
+      level: saved ? saved.level : 0
+    };
+  });
+
+  return {
+    id: String(s._id),
+    name: s.name,
+    skills,
+    interests: splitList(s.interests),
+    availableDurationWeeks: s.availableDurationWeeks || 8
+  };
 }
+
 // Student-side AI project recommendations
 router.get("/projects/student", authenticate, authorize("student"), async (req, res, next) => {
   try {
@@ -75,12 +97,38 @@ router.get("/students/:projectId",authenticate,authorize("company"),async(req,re
     res.json(ranked);
   }catch(e){next(e);}
 });
-router.get("/teams/:projectId",authenticate,authorize("company"),async(req,res,next)=>{
-  try{
-    const p=await getProject(req,res);if(!p)return;
-    const students=(await Student.find({})).map(asAiStudent);const aiProject=asAiProject(p);const {generateTeam}=getAiServices();
-    const result=generateTeam(aiProject,students,Math.max(1,Math.min(Number(p.students)||3,10)));
-    res.json([{teamName:"Recommended Team",members:result.team,skillCoverage:result.coveragePercentage,coveredSkills:result.coveredSkills,missingSkills:result.missingSkills}]);
-  }catch(e){next(e);}
+router.get("/teams/:projectId", authenticate, authorize("company"), async (req, res, next) => {
+  try {
+    const p = await getProject(req, res);
+    if (!p) return;
+
+    const students = (await Student.find({})).map(asAiStudent);
+    const aiProject = asAiProject(p);
+
+    const { generateTeam } = getAiServices();
+
+    const result = generateTeam(
+      aiProject,
+      students,
+      Math.max(1, Math.min(Number(p.students) || 3, 10))
+    );
+
+    res.json({
+      teams: [{
+        teamName: "AI Recommended Team",
+        teamKey: result.teamKey,
+        members: result.team,
+        skillCoverage: result.coveragePercentage,
+        proficiencyScore: result.proficiencyScore,
+        teamEfficiency: result.teamEfficiency,
+        compatibilityScore: result.compatibilityScore,
+        coveredSkills: result.coveredSkills,
+        missingSkills: result.missingSkills,
+        totalMembers: result.team.length
+      }]
+    });
+  } catch (e) {
+    next(e);
+  }
 });
 module.exports=router;

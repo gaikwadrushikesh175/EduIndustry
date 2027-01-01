@@ -21,7 +21,7 @@ async function buildSnapshot(){
   return {students,companies,projects,aiStudents,aiProjects,all,analytics,progress};
 }
 router.get("/students",authenticate,authorize("admin"),async(req,res,next)=>{
-  try{const {students}=await buildSnapshot();res.json(students.map(s=>({...s.toObject(),skills:studentSkillObjects(s.skills),status:"Active"})));}catch(e){next(e);}
+  try{const {students}=await buildSnapshot();res.json(students.map(s=>({...s.toObject(),skills:studentSkillObjects(s.skills,s.skillLevels),status:"Active"})));}catch(e){next(e);}
 });
 router.get("/companies",authenticate,authorize("admin"),async(req,res,next)=>{
   try{const {companies,projects}=await buildSnapshot();res.json(companies.map(c=>({...c.toObject(),name:c.companyName,email:c.user?.email||"",projects:projects.filter(p=>String(p.company?._id)===String(c._id)).length,status:c.user?.isActive===false?"Blocked":"Active"})));}catch(e){next(e);}

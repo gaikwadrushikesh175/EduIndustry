@@ -9,6 +9,7 @@ function calculateRecommendation(student, project) {
 
     const matchedSkills = [];
     const missingSkills = [];
+    const unverifiedSkills = [];
 
     project.requiredSkills.forEach(required => {
         totalWeight += required.weight;
@@ -17,6 +18,7 @@ function calculateRecommendation(student, project) {
             s => normalizeSkill(s.name) === normalizeSkill(required.name)
         );
 
+        // Skill is not listed by the student
         if (!studentSkill) {
             missingSkills.push({
                 name: required.name,
@@ -29,8 +31,30 @@ function calculateRecommendation(student, project) {
             return;
         }
 
+        const level = Number(studentSkill.level);
+
+        // Skill exists, but proficiency level is not provided
+        if (!Number.isFinite(level) || level < 1 || level > 5) {
+            unverifiedSkills.push({
+                name: required.name,
+                requiredLevel: required.requiredLevel,
+                status: "Level Not Provided"
+            });
+
+            missingSkills.push({
+                name: required.name,
+                currentLevel: 0,
+                requiredLevel: required.requiredLevel,
+                priority: required.weight,
+                status: "Level Not Provided"
+            });
+
+            return;
+        }
+
+        // Calculate proficiency score using actual skill level
         const skillScore = Math.min(
-            studentSkill.level / required.requiredLevel,
+            level / required.requiredLevel,
             1
         ) * 100;
 
@@ -38,15 +62,15 @@ function calculateRecommendation(student, project) {
 
         matchedSkills.push({
             name: required.name,
-            level: studentSkill.level,
+            level,
             requiredLevel: required.requiredLevel,
             score: skillScore
         });
 
-        if (studentSkill.level < required.requiredLevel) {
+        if (level < required.requiredLevel) {
             missingSkills.push({
                 name: required.name,
-                currentLevel: studentSkill.level,
+                currentLevel: level,
                 requiredLevel: required.requiredLevel,
                 priority: required.weight,
                 status: "Needs Improvement"
@@ -64,9 +88,7 @@ function calculateRecommendation(student, project) {
 
     // Calculate other scores
     const interestScore = calculateInterestScore(student, project);
-
     const durationScore = calculateDurationScore(student, project);
-
     const difficulty = estimateDifficulty(project.requiredSkills);
 
     // Calculate final recommendation score
@@ -82,6 +104,7 @@ function calculateRecommendation(student, project) {
     const explanation = generateExplanation(student, project, {
         matchedSkills,
         missingSkills,
+        unverifiedSkills,
         interestScore,
         durationScore
     });
@@ -94,6 +117,7 @@ function calculateRecommendation(student, project) {
         finalScore: Number(finalScore.toFixed(2)),
         matchedSkills,
         missingSkills,
+        unverifiedSkills,
         difficulty,
         learningRoadmap,
         explanation
@@ -203,11 +227,18 @@ function generateExplanation(student, project, recommendation) {
     const reasons = [];
 
     if (recommendation.matchedSkills.length > 0) {
-        const skills = recommendation.matchedSkills
-            .map(skill => skill.name);
+        const skills = recommendation.matchedSkills.map(skill => skill.name);
 
         reasons.push(
-            `You already have these skills: ${skills.join(", ")}.`
+            `Your verified skills include: ${skills.join(", ")}.`
+        );
+    }
+
+    if (recommendation.unverifiedSkills.length > 0) {
+        const skills = recommendation.unverifiedSkills.map(skill => skill.name);
+
+        reasons.push(
+            `Please provide proficiency levels for: ${skills.join(", ")}.`
         );
     }
 
@@ -231,14 +262,23 @@ function generateExplanation(student, project, recommendation) {
         );
     }
 
-    if (recommendation.missingSkills.length > 0) {
-        const gaps = recommendation.missingSkills
-            .map(skill => skill.name);
+    const improvementSkills = recommendation.missingSkills
+        .filter(skill =>
+            skill.status === "Needs Improvement" ||
+            skill.status === "Missing"
+        )
+        .map(skill => skill.name);
 
+    if (improvementSkills.length > 0) {
         reasons.push(
-            `You should improve these skills: ${gaps.join(", ")}.`
+            `You should develop or improve these skills: ${improvementSkills.join(", ")}.`
         );
-    } else {
+    }
+
+    if (
+        recommendation.missingSkills.length === 0 &&
+        recommendation.unverifiedSkills.length === 0
+    ) {
         reasons.push(
             "You meet all the listed skill requirements."
         );

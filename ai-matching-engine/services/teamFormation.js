@@ -10,8 +10,6 @@ function evaluateTeam(project, team, maxTeamSize = 3) {
 
     for (const required of requiredSkills) {
         const skillName = normalizeSkill(required.name);
-
-        // Find the strongest student for this required skill
         let bestLevel = 0;
 
         for (const student of team) {
@@ -19,19 +17,21 @@ function evaluateTeam(project, team, maxTeamSize = 3) {
                 skill => normalizeSkill(skill.name) === skillName
             );
 
+            const level = Number(studentSkill?.level);
+
             if (
-                studentSkill &&
-                studentSkill.level >= required.requiredLevel &&
-                studentSkill.level > bestLevel
+                Number.isInteger(level) &&
+                level >= 1 &&
+                level <= 5 &&
+                level >= required.requiredLevel &&
+                level > bestLevel
             ) {
-                bestLevel = studentSkill.level;
+                bestLevel = level;
             }
         }
 
         if (bestLevel > 0) {
             coveredSkills.push(skillName);
-
-            // Proficiency score out of 100
             proficiencyTotal += Math.min((bestLevel / 5) * 100, 100);
         }
     }
@@ -52,11 +52,11 @@ function evaluateTeam(project, team, maxTeamSize = 3) {
             ? 0
             : proficiencyTotal / coveredSkills.length;
 
-    // Prefer smaller teams when skill coverage is equal
+    // Full team size receives 100% efficiency
     const teamEfficiency =
-        team.length === 0
+        maxTeamSize <= 0
             ? 0
-            : ((maxTeamSize - team.length + 1) / maxTeamSize) * 100;
+            : Math.min((team.length / maxTeamSize) * 100, 100);
 
     // Final compatibility score
     const compatibilityScore =
@@ -65,20 +65,20 @@ function evaluateTeam(project, team, maxTeamSize = 3) {
         (teamEfficiency * 0.20);
 
     const teamKey = "team-" + team
-    .map(student => String(student.id))
-    .sort()
-    .join("-");
+        .map(student => String(student.id))
+        .sort()
+        .join("-");
 
-return {
-    team,
-    teamKey,
-    coveredSkills,
-    missingSkills,
-    coveragePercentage: Number(coveragePercentage.toFixed(2)),
-    proficiencyScore: Number(proficiencyScore.toFixed(2)),
-    teamEfficiency: Number(teamEfficiency.toFixed(2)),
-    compatibilityScore: Number(compatibilityScore.toFixed(2))
-};
+    return {
+        team,
+        teamKey,
+        coveredSkills,
+        missingSkills,
+        coveragePercentage: Number(coveragePercentage.toFixed(2)),
+        proficiencyScore: Number(proficiencyScore.toFixed(2)),
+        teamEfficiency: Number(teamEfficiency.toFixed(2)),
+        compatibilityScore: Number(compatibilityScore.toFixed(2))
+    };
 }
 
 // Generate one team using Greedy Algorithm
@@ -90,7 +90,7 @@ function generateTeam(project, students, maxTeamSize = 3) {
 
     while (selectedTeam.length < maxTeamSize) {
         let bestStudent = null;
-        let bestScore = 0;
+        let bestScore = -1;
 
         for (const student of students) {
             if (selectedTeam.includes(student)) {
@@ -110,15 +110,21 @@ function generateTeam(project, students, maxTeamSize = 3) {
                     skill => normalizeSkill(skill.name) === skillName
                 );
 
+                const level = Number(studentSkill?.level);
+
                 if (
-                    studentSkill &&
-                    studentSkill.level >= required.requiredLevel
+                    Number.isInteger(level) &&
+                    level >= 1 &&
+                    level <= 5 &&
+                    level >= required.requiredLevel
                 ) {
                     score += required.weight || 1;
                 }
             }
 
-            if (score > bestScore) {
+            // Select the best contributor.
+            // Still select another available student when no new skill is contributed.
+            if (bestStudent === null || score > bestScore) {
                 bestScore = score;
                 bestStudent = student;
             }
@@ -137,9 +143,13 @@ function generateTeam(project, students, maxTeamSize = 3) {
                 skill => normalizeSkill(skill.name) === skillName
             );
 
+            const level = Number(studentSkill?.level);
+
             if (
-                studentSkill &&
-                studentSkill.level >= required.requiredLevel &&
+                Number.isInteger(level) &&
+                level >= 1 &&
+                level <= 5 &&
+                level >= required.requiredLevel &&
                 !coveredSkills.includes(skillName)
             ) {
                 coveredSkills.push(skillName);
@@ -151,8 +161,6 @@ function generateTeam(project, students, maxTeamSize = 3) {
 }
 
 // Generate all possible student combinations
-
-// Generate student combinations with minimum team size
 function generateCombinations(students, maxTeamSize, minTeamSize = 2) {
     const combinations = [];
 
@@ -178,7 +186,6 @@ function generateCombinations(students, maxTeamSize, minTeamSize = 2) {
 
     return combinations;
 }
-
 
 // Check whether every team member contributes a required skill
 function hasUniqueContribution(team, project) {
@@ -211,11 +218,11 @@ function generateMultipleTeams(
     teamCount = 3,
     maxTeamSize = 3
 ) {
-   const combinations = generateCombinations(
-    students,
-    maxTeamSize,
-    2
-);
+    const combinations = generateCombinations(
+        students,
+        maxTeamSize,
+        2
+    );
 
     const teams = [];
     const usedCombinations = new Set();
@@ -246,7 +253,6 @@ function generateMultipleTeams(
         }
 
         usedCombinations.add(combinationKey);
-
         teams.push(result);
     }
 
